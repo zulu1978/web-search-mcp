@@ -167,6 +167,24 @@ omp plugin marketplace add https://gitlab.com/sydasif/web-search-mcp.git --scope
 omp plugin install --scope user web-search@sydasif-web-search-mcp -y
 ```
 
+#### OpenCode CLI Install
+
+Add as an MCP server in OpenCode:
+
+```bash
+# Global (recommended)
+opencode mcp add OmniSearch --global -- uvx --from git+https://gitlab.com/sydasif/web-search-mcp.git omnisearch
+
+# Or project-local
+opencode mcp add OmniSearch -- uvx --from git+https://gitlab.com/sydasif/web-search-mcp.git omnisearch
+```
+
+List configured servers:
+
+```bash
+opencode mcp list
+```
+
 ## 🔐 Configuration & Authentication
 
 Most tools work **out of the box with zero configuration**. The following environment variables are only needed for premium or authenticated features.

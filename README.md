@@ -139,9 +139,18 @@ search_web(query="current weather in Tokyo")
 
 Install as a plugin for quick access from any project:
 
+**From GitHub Marketplace:**
+
 ```bash
 claude plugin marketplace add sydasif/web-search-mcp
 claude plugin install --scope user web-search@sydasif-web-search-mcp
+```
+
+**From GitLab (self-hosted or GitLab.com):**
+
+```bash
+claude plugin marketplace add https://gitlab.com/sydasif/web-search-mcp.git --scope user
+claude plugin install --scope user web-search@sydasif-web-search-mcp -y
 ```
 
 #### OMP Plugin Install
@@ -149,6 +158,13 @@ claude plugin install --scope user web-search@sydasif-web-search-mcp
 ```bash
 omp plugin marketplace add sydasif/web-search-mcp
 omp plugin install --scope user web-search@sydasif-web-search-mcp
+```
+
+**From GitLab:**
+
+```bash
+omp plugin marketplace add https://gitlab.com/sydasif/web-search-mcp.git --scope user
+omp plugin install --scope user web-search@sydasif-web-search-mcp -y
 ```
 
 ## 🔐 Configuration & Authentication

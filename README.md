@@ -36,10 +36,10 @@ The server provides a diverse suite of tools categorized by their primary use ca
 
 ### 🎓 Academic & Reference
 
-| Tool               | Description                                                                                       | Best For                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `search_arxiv`     | Specialized search for academic papers with Lucene field prefixes (`au:`, `ti:`, `cat:`, `abs:`). | Research papers, citations, literature reviews    |
-| `search_wikipedia` | Factual summaries and background research via the MediaWiki API.                                  | Factual summaries, background research, citations |
+| Tool               | Description                                                                                                                                                                                                                                                         | Best For                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `search_arxiv`     | Specialized search for academic papers with Lucene field prefixes (`au:`, `ti:`, `cat:`, `abs:`).                                                                                                                                                                   | Research papers, citations, literature reviews               |
+| `search_wikipedia` | Factual summaries and background research via the MediaWiki API.                                                                                                                                                                                                    | Factual summaries, background research, citations            |
 | `rerank_results`   | Rerank candidate texts against a query by relevance. Three backends: `token_overlap` (default, zero-dep), `flashrank` (neural ONNX cross-encoder), `hybrid` (blend). Supports metadata boosts (engagement/freshness/authority), deduplication, and chunk diversity. | Post-search relevance refinement, LLM context prioritization |
 
 ---
@@ -63,11 +63,11 @@ The server provides a diverse suite of tools categorized by their primary use ca
 
 ### Optional Python Extras
 
-| Extra          | Install Command                                | Enables                                              |
-| -------------- | ---------------------------------------------- | ---------------------------------------------------- |
-| `flashrank`    | `uv pip install 'web_search_mcp[flashrank]'`   | Neural reranking backend (~23MB ONNX, CPU, no torch) |
-| `transformers` | `uv pip install 'web_search_mcp[transformers]'`| sentence-transformers backend (requires torch)       |
-| `eval`         | `uv pip install 'web_search_mcp[eval]'`        | BM25/sklearn evaluation utilities                    |
+| Extra          | Install Command                                 | Enables                                              |
+| -------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| `flashrank`    | `uv pip install 'web_search_mcp[flashrank]'`    | Neural reranking backend (~23MB ONNX, CPU, no torch) |
+| `transformers` | `uv pip install 'web_search_mcp[transformers]'` | sentence-transformers backend (requires torch)       |
+| `eval`         | `uv pip install 'web_search_mcp[eval]'`         | BM25/sklearn evaluation utilities                    |
 
 ---
 
@@ -86,7 +86,7 @@ Fastest way to try it out without cloning the repo. Add to your MCP client confi
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://github.com/sydasif/web-search-mcp.git",
+        "git+https://gitlab.com/sydasif/web-search-mcp.git",
         "omnisearch"
       ]
     }
@@ -99,7 +99,7 @@ Fastest way to try it out without cloning the repo. Add to your MCP client confi
 Fastest startup times with a globally installed tool:
 
 ```bash
-uv tool install git+https://github.com/sydasif/web-search-mcp.git
+uv tool install git+https://gitlab.com/sydasif/web-search-mcp.git
 ```
 
 Then configure your MCP client:
@@ -119,7 +119,7 @@ Then configure your MCP client:
 If you want to modify the code or contribute:
 
 ```bash
-git clone https://github.com/sydasif/web-search-mcp.git
+git clone https://gitlab.com/sydasif/web-search-mcp.git
 cd web-search-mcp
 uv sync
 uv run omnisearch
@@ -157,19 +157,19 @@ Most tools work **out of the box with zero configuration**. The following enviro
 
 ### Environment Variables Reference
 
-| Variable                      | Required For                                                          | How to Get It                                               |
-| :---------------------------- | :-------------------------------------------------------------------- | :---------------------------------------------------------- |
-| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                            | Sign up at [exa.ai](https://exa.ai)                         |
-| `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                              | Generate a [GitHub PAT](https://github.com/settings/tokens) |
-| `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                              | Session cookie from x.com (see below)                       |
-| `CT0`                         | X/Twitter search via Bird CLI (required)                              | Session cookie from x.com (see below)                       |
-| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)               | Sign up at [xquik.ai](https://xquik.ai)                     |
-| `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback             | Your SearXNG instance URL                                   |
-| `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — *planned* | Paths to your `.md`/`.txt`/`.pdf` directories               |
-| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `reddit,x,github`)    | Source names from available sources                         |
-| `SEARCH_MCP_INCLUDE_SOURCES`  | Opt-in additive sources (e.g. `perplexity,linkedin`)                  | Source names                                                |
-| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,reddit`)                                | Source names                                                |
-| `SEARCH_MCP_VERIFY_FRESHNESS` | Enable default fact-checking for Polymarket odds, GitHub stars, etc. — *planned*  | `true` or `false`                                           |
+| Variable                      | Required For                                                                      | How to Get It                                               |
+| :---------------------------- | :-------------------------------------------------------------------------------- | :---------------------------------------------------------- |
+| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                                        | Sign up at [exa.ai](https://exa.ai)                         |
+| `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                          | Generate a [GitHub PAT](https://github.com/settings/tokens) |
+| `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                          | Session cookie from x.com (see below)                       |
+| `CT0`                         | X/Twitter search via Bird CLI (required)                                          | Session cookie from x.com (see below)                       |
+| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                           | Sign up at [xquik.ai](https://xquik.ai)                     |
+| `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback                         | Your SearXNG instance URL                                   |
+| `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_ | Paths to your `.md`/`.txt`/`.pdf` directories               |
+| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `reddit,x,github`)                | Source names from available sources                         |
+| `SEARCH_MCP_INCLUDE_SOURCES`  | Opt-in additive sources (e.g. `perplexity,linkedin`)                              | Source names                                                |
+| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,reddit`)                                            | Source names                                                |
+| `SEARCH_MCP_VERIFY_FRESHNESS` | Enable default fact-checking for Polymarket odds, GitHub stars, etc. — _planned_  | `true` or `false`                                           |
 
 ### Setting Up GitHub Authentication
 
@@ -304,6 +304,7 @@ search_polymarket(query="AI breakthrough", depth="deep")  # expanded query searc
 ```
 
 ### Result Refinement
+
 ```python
 # Rerank search snippets to top 3 most relevant (default: token_overlap, zero-dep)
 rerank_results(
@@ -413,14 +414,14 @@ uv run pytest --cov=web_search_mcp
 
 ## 🔧 Troubleshooting
 
-| Problem                                | Likely Cause                          | Solution                                                                |
-| :------------------------------------- | :------------------------------------ | :---------------------------------------------------------------------- |
-| **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs |
-| **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                               |
-| **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                            |
+| Problem                                | Likely Cause                          | Solution                                                                         |
+| :------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------- |
+| **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs          |
+| **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                                        |
+| **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                                     |
 | **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
-| **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                            |
-| **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                        |
+| **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |
+| **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                                 |
 
 ---
 

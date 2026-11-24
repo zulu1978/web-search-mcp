@@ -491,8 +491,8 @@ def search_github(
     and community sentiment on GitHub projects. Alternative: search_web
     for general results, or search_web with domain="docs.python.org" for documentation.
 
-    Note: Requires GITHUB_TOKEN env var or `gh` CLI installed and authenticated.
-    Without auth, returns empty results.
+    Note: Works without auth (lower rate limit: 10 req/min). Set GITHUB_TOKEN
+    or install `gh` CLI for 30 req/min.
 
     Args:
         query: Search query (e.g. 'uv package manager', 'pydantic v2 migration')
@@ -512,7 +512,8 @@ def search_github(
         - "pydantic v2 migration" — find migration-related issues/PRs
 
     Error Handling:
-        - No token: Set GITHUB_TOKEN env var or install gh CLI.
+        - No token: Runs unauthenticated at a lower rate limit (10 req/min);
+          set GITHUB_TOKEN env var or install gh CLI for 30 req/min.
         - 403 rate limit: Wait or use a token with higher limits.
         - Empty results: Try a broader query or different keywords.
 

@@ -120,8 +120,10 @@ def search_github(
         return []
 
     if not resolved_token:
-        logger.warning("No GitHub token available (set GITHUB_TOKEN or install gh CLI)")
-        return []
+        logger.info(
+            "No GitHub token found (set GITHUB_TOKEN or install gh CLI); "
+            "using unauthenticated requests with a lower rate limit (10 req/min)"
+        )
 
     logger.info("GitHub searching for '%s' (count=%d)", topic, count)
     q = f"{topic} in:title"
@@ -228,7 +230,7 @@ def format_github_markdown(items: list[dict[str, Any]], query: str) -> str:
 
 def _fetch_item_comments(
     issue_url: str,
-    token: str,
+    token: str | None,
     max_comments: int = 5,
 ) -> list[dict[str, Any]]:
     """Fetch comments for a GitHub issue/PR, sorted by reaction count.
@@ -286,8 +288,9 @@ def enrich_with_comments(
 
     resolved_token = _resolve_token(token)
     if not resolved_token:
-        logger.warning("No GitHub token available for comment enrichment")
-        return items
+        logger.info(
+            "No GitHub token found; fetching comments unauthenticated with a lower rate limit"
+        )
 
     limit = ENRICH_LIMITS.get(depth, ENRICH_LIMITS["default"])
     by_reactions = sorted(

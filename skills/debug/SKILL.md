@@ -27,7 +27,7 @@ Use the best available tool for the evidence needed. Do not block debugging beca
 | Known cause of an exact error string             | `search_web`                                                              | Quote the distinctive part of the message. Use `time_range` ("m", "y") for a regression that appeared after a recent upgrade |
 | Official docs for one library                    | `search_web` with `domain="docs.python.org"` (or the library's docs site) | Use `domain`, not `site:` in the query; `site:` is not honoured on the Exa fallback                                          |
 | Read a changelog, doc page, or blog post in full | `fetch_page`                                                              | Clean text extraction. JS-heavy pages fall back to Exa only when `EXA_API_KEY` is set; paywalls and login walls still fail   |
-| Read a specific GitHub issue or PR in full       | `get_github_issue`                                                        | Needs an authenticated `gh`. Comments come sorted by reactions                                                               |
+| Read a specific GitHub issue or PR body          | `fetch_github_thread`                                                     | Needs an authenticated `gh`. For comments use `fetch_github_comments` (no `gh`)                                              |
 | Find an upstream issue or fix PR                 | `search_github`                                                           | See the quirks below                                                                                                         |
 | Expert discussion, root-cause analysis           | `search_hackernews`                                                       | `from_date` and `to_date` only take effect together                                                                          |
 | Real-world troubleshooting, config gotchas       | `search_web`                                                              | Use `provider="ddg"`, `domain="reddit.com"`                                                                                  |
@@ -74,7 +74,7 @@ Go external when the issue depends on dependency, framework, CLI, API, OS, or st
 
 - **Match the version.** Evidence only counts if it applies to the version in the lockfile or environment. Note the installed version before searching, and discard answers written for a different major version.
 - **Order of trust:** official docs, changelogs, release notes, and source; then upstream issues and PRs; then community posts. Use community posts as leads unless they include reproducible evidence.
-- **Pick the cheapest tool that answers the question:** Context7 or docs for "how is this API supposed to work", `gh` or `get_github_issue` for "is this a known bug", `search_web` for "what does this error mean", community search for "what workaround do people use".
+- **Pick the cheapest tool that answers the question:** Context7 or docs for "how is this API supposed to work", `gh` or `fetch_github_thread` for "is this a known bug", `search_web` for "what does this error mean", community search for "what workaround do people use".
 
 ### 5. Confirm Root Cause Before Editing
 

@@ -22,16 +22,17 @@ The server provides a diverse suite of tools categorized by their primary use ca
 
 ### 💬 Social & Community Intelligence
 
-| Tool                | Description                                                                                                              | Best For                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `search_hackernews` | Technical discourse, startup news, and developer opinions via the Algolia HN API.                                        | Tech news, startup discussions, developer opinions     |
-| `search_github`     | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Requires `gh` CLI or `GITHUB_TOKEN`. | Bug tracking, feature requests, community sentiment    |
-| `get_github_issue`  | Fetch full conversation threads from GitHub Issues/PRs, sorted by reactions with author/date/reactions metadata.         | Deep-diving into specific issues/PRs                   |
-| `search_x`          | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key).          | Breaking news, community reactions, engagement signals |
-| `search_linkedin`   | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                       | Professional profiles, company research, job search    |
-| `search_digg`       | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.        | AI trends, curated high-signal discourse               |
-| `search_techmeme`   | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                    | Tech industry news, major announcements                |
-| `search_polymarket` | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                    | Forecasting, sentiment, real-money odds on events      |
+| Tool                    | Description                                                                                                                      | Best For                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `search_hackernews`     | Technical discourse, startup news, and developer opinions via the Algolia HN API.                                                | Tech news, startup discussions, developer opinions     |
+| `search_github`         | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Optional `GITHUB_TOKEN` (higher rate limit). | Bug tracking, feature requests, community sentiment    |
+| `fetch_github_comments` | Fetch comments on a GitHub Issue/PR, ranked by reactions. REST-based; no `gh` needed.                                            | Reading the discussion on a known issue/PR             |
+| `fetch_github_thread`   | Fetch a GitHub Issue/PR body + metadata (state, author, reactions). Requires `gh` CLI.                                           | Deep-diving into a specific issue/PR body              |
+| `search_x`              | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key).                  | Breaking news, community reactions, engagement signals |
+| `search_linkedin`       | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                               | Professional profiles, company research, job search    |
+| `search_digg`           | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.                | AI trends, curated high-signal discourse               |
+| `search_techmeme`       | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                            | Tech industry news, major announcements                |
+| `search_polymarket`     | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                            | Forecasting, sentiment, real-money odds on events      |
 
 ### 🎓 Academic & Reference
 
@@ -288,8 +289,11 @@ fetch_page(url="https://docs.python.org/3/library/os.html")
 # Track GitHub issues/PRs
 search_github(query="uv package manager")
 
-# Get full GitHub issue thread
-get_github_issue(url="https://github.com/astral-sh/uv/issues/1")
+# Get issue/PR body + metadata (needs gh CLI)
+fetch_github_thread(url="https://github.com/astral-sh/uv/issues/1")
+
+# Get the comments/discussion (no gh needed)
+fetch_github_comments(url="https://github.com/astral-sh/uv/issues/1")
 ```
 
 ### Community Sentiment

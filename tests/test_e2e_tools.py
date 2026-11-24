@@ -151,17 +151,31 @@ def test_search_x() -> None:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-#  7. get_github_issue
+#  7. fetch_github_thread / fetch_github_comments
 # ═══════════════════════════════════════════════════════════════════════════
 
 
-def test_get_github_issue() -> None:
-    from web_search_mcp.social.github import get_github_issue
+def test_fetch_github_thread() -> None:
+    from web_search_mcp.social.github import fetch_github_thread_impl
 
-    result = get_github_issue("https://github.com/astral-sh/uv/issues/1")
+    result = fetch_github_thread_impl("https://github.com/astral-sh/uv/issues/1")
     # Returns an error string if gh CLI is missing — still tests the code path
     ok = isinstance(result, str) and len(result) > 0
-    _check("get_github_issue", ok, f"len={len(result)}", warn_if_fail=True)
+    _check("fetch_github_thread", ok, f"len={len(result)}", warn_if_fail=True)
+
+
+def test_fetch_github_comments() -> None:
+    from web_search_mcp.social.github import fetch_github_comments_impl
+
+    result = fetch_github_comments_impl("https://github.com/astral-sh/uv/issues/1")
+    # REST-based, works unauthenticated; empty list on rate limit
+    ok = isinstance(result, list)
+    _check(
+        "fetch_github_comments",
+        ok,
+        f"comments={len(result) if isinstance(result, list) else 'error'}",
+        warn_if_fail=True,
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -285,7 +299,8 @@ def main() -> int:
         ("search_hackernews", test_search_hackernews),
         ("search_github", test_search_github),
         ("search_x", test_search_x),
-        ("get_github_issue", test_get_github_issue),
+        ("fetch_github_thread", test_fetch_github_thread),
+        ("fetch_github_comments", test_fetch_github_comments),
         ("search_arxiv", test_search_arxiv),
         ("search_wikipedia", test_search_wikipedia),
         ("search_digg", test_search_digg),

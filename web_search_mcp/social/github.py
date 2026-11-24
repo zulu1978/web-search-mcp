@@ -260,6 +260,8 @@ def _fetch_item_comments(
                 "score": reaction_count,
                 "excerpt": excerpt,
                 "author": author,
+                "date": iso_to_date(c.get("created_at")),
+                "url": c.get("html_url", ""),
             },
         )
 
@@ -419,10 +421,6 @@ def render_issue_markdown(data: dict[str, Any], kind: str = "issue") -> str:
         lines.append(body)
         lines.append("")
 
-    # ── comments ──
-    raw_comments = data.get("comments")
-    lines.extend(_render_comments(raw_comments))
-
     return "\n".join(lines).strip() + "\n"
 
 
@@ -455,71 +453,38 @@ def _render_header(data: dict[str, Any], kind: str) -> list[str]:
     ]
 
 
-def _render_comments(raw_comments: list[Any] | None) -> list[str]:
-    """Render comments section."""
-    lines: list[str] = []
+def format_comments_markdown(comments: list[dict[str, Any]], url: str) -> str:
+    """Format REST-fetched comments (from _fetch_item_comments) as Markdown."""
 
-    if not isinstance(raw_comments, list) or not raw_comments:
-        lines.append("# Comments")
+    lines: list[str] = [f"# Comments on {url}", ""]
+    if not comments:
         lines.append("_No comments._")
+        return "\n".join(lines).strip() + "\n"
+
+    for idx, c in enumerate(comments, start=1):
+        author = c.get("author", "")
+        date = c.get("date", "")
+        score = c.get("score", 0)
+        excerpt = c.get("excerpt", "")
+        permalink = c.get("url", "")
+
+        meta = []
+        if author:
+            meta.append(f"Author: @{author}")
+        if date:
+            meta.append(f"Date: {date}")
+        if score:
+            meta.append(f"\U0001f44d {score}")
+        if permalink:
+            meta.append(f"[permalink]({permalink})")
+
+        lines.append(f"## Comment {idx}")
+        lines.append(" | ".join(meta))
         lines.append("")
-        return lines
+        lines.append(excerpt or "_No text._")
+        lines.append("")
 
-    # Filter out minimized, sort by total reactions desc
-    active = [c for c in raw_comments if isinstance(c, dict) and not c.get("isMinimized")]
-
-    def _total_rx(c: dict[str, Any]) -> int:
-        return sum(_sum_reactions(c.get("reactionGroups")).values())
-
-    active.sort(key=_total_rx, reverse=True)
-
-    lines.append("# Comments")
-    lines.append("")
-    for idx, c in enumerate(active, start=1):
-        lines.extend(_render_single_comment(c, idx))
-
-    return lines
-
-
-def _render_single_comment(comment: dict[str, Any], idx: int) -> list[str]:
-    """Render a single comment."""
-    c_author = ""
-    ca = comment.get("author")
-    if isinstance(ca, dict):
-        c_author = str(ca.get("login") or "")
-    c_assoc = (comment.get("authorAssociation") or "").upper()
-    c_date = iso_to_date(comment.get("createdAt")) or ""
-    c_url = comment.get("url") or ""
-    c_body = (comment.get("body") or "").strip()
-    c_rx = _sum_reactions(comment.get("reactionGroups"))
-
-    header = f"## Comment {idx}"
-    if c_assoc == "MEMBER":
-        header += " \U0001f3f7\ufe0f"
-    elif c_assoc == "COLLABORATOR":
-        header += " \U0001f91d"
-    elif c_assoc == "OWNER":
-        header += " \U0001f451"
-
-    meta = []
-    if c_author:
-        meta.append(f"Author: @{c_author}")
-    if c_date:
-        meta.append(f"Date: {c_date}")
-    rx_bar_c = _render_reactions_bar(c_rx)
-    if rx_bar_c:
-        meta.append(f"Reactions: {rx_bar_c}")
-    if c_url:
-        meta.append(f"[permalink]({c_url})")
-
-    lines = [header, " | ".join(meta), ""]
-    if c_body:
-        lines.append(c_body)
-    else:
-        lines.append("_No text._")
-    lines.append("")
-
-    return lines
+    return "\n".join(lines).strip() + "\n"
 
 
 def _gh_available() -> bool:
@@ -550,8 +515,27 @@ def _gh_authenticated() -> bool:
         return False
 
 
-def get_github_issue(url: str) -> str:
-    """Fetch a GitHub Issue or PR with all comments as structured Markdown."""
+def fetch_github_comments_impl(
+    url: str,
+    max_comments: int = 30,
+    token: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetch comments for a GitHub Issue or PR, ranked by reactions.
+
+    REST-only — does not require the gh CLI. Works unauthenticated (lower
+    rate limit).
+    """
+    parse_github_url(url)  # validate before hitting the API
+    resolved_token = _resolve_token(token)
+    max_comments = max(1, min(max_comments, 100))
+    return _fetch_item_comments(url, token=resolved_token, max_comments=max_comments)
+
+
+def fetch_github_thread_impl(url: str) -> str:
+    """Fetch a GitHub Issue or PR body + metadata (no comments) as Markdown.
+
+    Requires the gh CLI (installed and authenticated).
+    """
     parsed = parse_github_url(url)
     if not _gh_available():
         return _error_gh_not_installed()
@@ -578,14 +562,10 @@ def get_github_issue(url: str) -> str:
             timeout=15,
         )
         if result.returncode != 0:
-            return f"_Error: `gh issue view` failed: {result.stderr}_"
+            return f"_Error: `gh {'pr' if kind == 'pr' else 'issue'} view` failed: {result.stderr}_"
         data = json.loads(result.stdout)
     except (json.JSONDecodeError, subprocess.TimeoutExpired) as e:
         return f"_Error: failed to parse gh output: {e}_"
-
-    # Fetch comments with reactions using resolved token
-    token = _resolve_token(None) or ""
-    data["comments"] = _fetch_item_comments(url, token=token, max_comments=100)
 
     md = render_issue_markdown(data, kind)
     return truncate_content(md, "GITHUB_ISSUE_MAX_CHARS")
@@ -597,5 +577,3 @@ def _error_gh_not_installed() -> str:
 
 def _error_gh_not_authenticated() -> str:
     return "_Error: `gh` is not authenticated. Run `gh auth login`_"
-
-

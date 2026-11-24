@@ -22,10 +22,16 @@ from .social.github import (
     enrich_with_comments as _enrich_gh,
 )
 from .social.github import (
-    format_github_markdown as _format_gh_markdown,
+    fetch_github_comments_impl as _fetch_gh_comments,
 )
 from .social.github import (
-    get_github_issue as _get_github_issue,
+    fetch_github_thread_impl as _fetch_gh_thread,
+)
+from .social.github import (
+    format_comments_markdown as _format_gh_comments,
+)
+from .social.github import (
+    format_github_markdown as _format_gh_markdown,
 )
 from .social.github import (
     search_github as _search_gh,
@@ -540,27 +546,81 @@ def search_github(
 
 
 @mcp.tool(
-    name="get_github_issue",
+    name="fetch_github_comments",
     annotations={
-        "title": "Fetch a GitHub Issue or PR with all comments",
+        "title": "Fetch comments on a GitHub Issue or PR",
         "readOnlyHint": True,
         "destructiveHint": False,
         "idempotentHint": True,
         "openWorldHint": True,
     },
 )
-def get_github_issue(url: str) -> str | ErrorResponse:
-    """Fetch a GitHub Issue or Pull Request with all comments as structured Markdown.
+def fetch_github_comments(
+    url: str,
+    max_comments: int = 30,
+    token: str | None = None,
+    response_format: ResponseFormat = "markdown",
+) -> str | list[dict[str, Any]] | ErrorResponse:
+    """Fetch comments on a GitHub Issue or Pull Request, ranked by reactions.
 
-    Parses the URL, fetches the full issue/PR thread via ``gh`` CLI, and renders
-    all comments sorted by reactions with author/date/reactions metadata.
+    Role: Code & issues. Use this to read the discussion on a specific issue/PR
+    without the gh CLI — works over the REST API, unauthenticated (lower rate
+    limit). For the issue/PR body + metadata, use fetch_github_thread (needs gh).
+
+    Args:
+        url: Full GitHub issue or PR URL
+             (e.g. https://github.com/owner/repo/issues/123)
+        max_comments: Max comments to return (fetched ranked by reaction count)
+        token: Optional GitHub token (falls back to GITHUB_TOKEN env or gh CLI)
+        response_format: Output format ('json' or 'markdown')
+
+    Returns:
+        str: Markdown-formatted comments (when response_format="markdown")
+        list: Comments with author, date, reaction score, excerpt, permalink
+        ErrorResponse: Error response if applicable
+
+    Examples:
+        - https://github.com/astral-sh/uv/issues/1
+        - https://github.com/python/cpython/pull/100000
+
+    Error Handling:
+        - Invalid URL: Returns error message
+        - 403 rate limit: Wait or use a token with higher limits.
+
+    """
+    try:
+        comments = _fetch_gh_comments(url, max_comments=max_comments, token=token)
+        if response_format == "markdown":
+            return _format_gh_comments(comments, url)
+        return comments
+    except Exception as e:
+        _logger.exception("fetch_github_comments failed")
+        return format_error(f"Failed to fetch comments: {e}")
+
+
+@mcp.tool(
+    name="fetch_github_thread",
+    annotations={
+        "title": "Fetch a GitHub Issue or PR body",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def fetch_github_thread(url: str) -> str | ErrorResponse:
+    """Fetch a GitHub Issue or Pull Request body + metadata as Markdown.
+
+    Parses the URL, fetches the issue/PR body, state, author, and reactions via
+    the ``gh`` CLI, and renders a structured Markdown summary. Does NOT include
+    comments — use fetch_github_comments for the discussion (no gh needed).
 
     Args:
         url: Full GitHub issue or PR URL
              (e.g. https://github.com/owner/repo/issues/123)
 
     Returns:
-        str: Markdown-formatted issue/PR thread with all comments.
+        str: Markdown-formatted issue/PR body with header and reaction bar.
 
     Examples:
         - https://github.com/astral-sh/uv/issues/1
@@ -573,10 +633,10 @@ def get_github_issue(url: str) -> str | ErrorResponse:
 
     """
     try:
-        return _get_github_issue(url)
+        return _fetch_gh_thread(url)
     except Exception as e:
-        _logger.exception("get_github_issue failed")
-        return format_error(f"Failed to fetch issue: {e}")
+        _logger.exception("fetch_github_thread failed")
+        return format_error(f"Failed to fetch thread: {e}")
 
 
 # ─────────────────────────────────────────────────────────────

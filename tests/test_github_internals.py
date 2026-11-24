@@ -5,11 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from web_search_mcp.social.github import (
-    _render_comments,
     _render_header,
     _render_reactions_bar,
-    _render_single_comment,
     _sum_reactions,
+    format_comments_markdown,
     parse_github_url,
     render_issue_markdown,
 )
@@ -147,118 +146,48 @@ class TestRenderHeader:
         assert "Untitled" in lines[1]
 
 
-class TestRenderComments:
-    """Test comment rendering with minimized filtering and sorting."""
+class TestFormatCommentsMarkdown:
+    """Test format_comments_markdown over REST-shaped comment dicts."""
 
-    def test_no_comments_section(self) -> None:
-        lines = _render_comments(None)
-        assert "# Comments" in lines
-        assert "_No comments._" in lines
+    def test_no_comments_shows_placeholder(self) -> None:
+        result = format_comments_markdown([], "https://gh.io/1")
+        assert "https://gh.io/1" in result
+        assert "_No comments._" in result
 
-    def test_empty_list(self) -> None:
-        lines = _render_comments([])
-        assert "# Comments" in lines
-        assert "_No comments._" in lines
-
-    def test_minimized_comments_filtered_out(self) -> None:
-        comments = [
-            {"body": "good comment", "isMinimized": False, "author": {"login": "a"}},
-            {"body": "hidden", "isMinimized": True, "author": {"login": "b"}},
-        ]
-        lines = _render_comments(comments)
-        text = "\n".join(lines)
-        assert "good comment" in text
-        assert "hidden" not in text
-
-    def test_comments_sorted_by_reaction_count_desc(self) -> None:
+    def test_renders_author_date_score(self) -> None:
         comments = [
             {
-                "body": "few",
-                "reactionGroups": [{"content": "THUMBS_UP", "users": {"totalCount": 1}}],
-                "isMinimized": False,
-                "author": {"login": "x"},
-            },
-            {
-                "body": "many",
-                "reactionGroups": [
-                    {"content": "THUMBS_UP", "users": {"totalCount": 3}},
-                    {"content": "HEART", "users": {"totalCount": 2}},
-                ],
-                "isMinimized": False,
-                "author": {"login": "y"},
-            },
-        ]
-        lines = _render_comments(comments)
-        full = "\n".join(lines)
-        # "many" (5 reactions) should appear before "few" (1 reaction)
-        assert full.index("many") < full.index("few")
-
-
-class TestRenderSingleComment:
-    """Test individual comment rendering."""
-
-    def test_member_badge(self) -> None:
-        lines = _render_single_comment(
-            {
-                "author": {"login": "alice"},
-                "authorAssociation": "MEMBER",
-                "createdAt": "2024-01-01T00:00:00Z",
+                "author": "alice",
+                "date": "2024-01-01",
+                "score": 5,
+                "excerpt": "Hello",
                 "url": "https://gh.io/c/1",
-                "body": "Hello",
-            },
-            1,
-        )
-        assert any(line.startswith("## Comment 1") for line in lines)
-        assert any("🏷" in line for line in lines)  # MEMBER badge
+            }
+        ]
+        result = format_comments_markdown(comments, "https://gh.io/1")
+        assert "## Comment 1" in result
+        assert "@alice" in result
+        assert "2024-01-01" in result
+        assert "👍 5" in result
+        assert "Hello" in result
+        assert "[permalink](https://gh.io/c/1)" in result
 
-    def test_collaborator_badge(self) -> None:
-        lines = _render_single_comment(
-            {
-                "author": {"login": "bob"},
-                "authorAssociation": "COLLABORATOR",
-                "body": "Test",
-            },
-            2,
-        )
-        text = "\n".join(lines)
-        assert "## Comment 2" in text
-        assert "🤝" in text  # COLLABORATOR badge
+    def test_comments_numbered_in_order(self) -> None:
+        comments = [
+            {"author": "a", "score": 2, "excerpt": "first", "url": "u1"},
+            {"author": "b", "score": 1, "excerpt": "second", "url": "u2"},
+        ]
+        result = format_comments_markdown(comments, "u")
+        assert result.index("## Comment 1") < result.index("## Comment 2")
+        assert result.index("first") < result.index("second")
 
-    def test_owner_badge(self) -> None:
-        lines = _render_single_comment(
-            {
-                "author": {"login": "owner"},
-                "authorAssociation": "OWNER",
-                "body": "Test",
-            },
-            3,
-        )
-        text = "\n".join(lines)
-        assert "## Comment 3" in text
-        assert "👑" in text  # OWNER badge
-
-    def test_no_body_shows_placeholder(self) -> None:
-        lines = _render_single_comment(
-            {
-                "author": {"login": "x"},
-                "body": "",
-            },
-            1,
-        )
-        text = "\n".join(lines)
-        assert "_No text._" in text
-
-    def test_empty_reaction_bar_excluded_from_meta(self) -> None:
-        lines = _render_single_comment(
-            {
-                "author": {"login": "x"},
-                "body": "hello",
-                "reactionGroups": [],
-            },
-            1,
-        )
-        text = "\n".join(lines)
-        assert "Reactions:" not in text
+    def test_missing_fields_omit_meta(self) -> None:
+        comments = [{"excerpt": "bare"}]
+        result = format_comments_markdown(comments, "u")
+        assert "bare" in result
+        assert "Author:" not in result
+        assert "Date:" not in result
+        assert "permalink" not in result
 
 
 class TestRenderIssueMarkdown:
@@ -271,32 +200,19 @@ class TestRenderIssueMarkdown:
         assert "Bug" in result
         assert "Steps: 1" in result
 
-    def test_pr_with_reactions_and_comments(self) -> None:
+    def test_pr_with_reactions(self) -> None:
         data = {
             "title": "Fix #42",
             "url": "https://gh.io/2",
             "state": "merged",
             "body": "This PR fixes the bug.",
             "reactionGroups": [{"content": "HOORAY", "users": {"totalCount": 3}}],
-            "comments": [
-                {
-                    "body": "LGTM",
-                    "author": {"login": "reviewer"},
-                    "authorAssociation": "MEMBER",
-                    "createdAt": "2024-01-02T00:00:00Z",
-                    "url": "https://gh.io/c/1",
-                    "reactionGroups": [{"content": "THUMBS_UP", "users": {"totalCount": 1}}],
-                    "isMinimized": False,
-                }
-            ],
         }
         result = render_issue_markdown(data, "pr")
         assert "# Pull Request" in result
         assert "🎉 3" in result
-        assert "LGTM" in result
 
     def test_no_comments_section(self) -> None:
         data = {"title": "T", "url": "u", "state": "open"}
         result = render_issue_markdown(data)
-        assert "# Comments" in result
-        assert "_No comments._" in result
+        assert "# Comments" not in result

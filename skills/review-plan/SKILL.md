@@ -13,17 +13,17 @@ It does not author plans or produce new research. If the user wants a topic inve
 
 All tools come from the OmniSearch MCP server. Use the bare tool names below; the client may prefix them differently depending on how the server was installed (for example `mcp__OmniSearch__search_web` when configured directly, or a plugin-scoped prefix when installed as a plugin).
 
-| Claim type | Tool | Notes |
-| --- | --- | --- |
-| A URL or page says X | `fetch_page` | Fetch it yourself; never trust the plan's own summary of a page |
-| Existence, version, release, "X supports Y" | `search_web` (use `domain="official-site.com"`), then `fetch_page` on the changelog or docs | Use the `domain` parameter, not `site:` in the query: `site:` is not honoured when the search falls back to Exa |
-| Recent event or "latest" claim | `search_web` with `search_type="news"` and `time_range` | Check the date on every result |
-| GitHub repo, issue, or PR | `search_github` (short title-like keywords; supports `repo:owner/name`), `get_github_issue` for a specific URL | Needs `GITHUB_TOKEN` or an authenticated `gh` |
-| Paper or citation | `search_arxiv` (`ti:`, `au:` prefixes), else `search_web` | Check authors, year, and that the paper says what the plan claims |
-| Background fact, definition | `search_wikipedia` | Lead with primary sources where they exist |
-| "Developers prefer X", community sentiment | `search_hackernews`, `search_reddit` | Opinion evidence only, never proof of a fact |
-| Person, company, job | `search_linkedin`, `search_web` | Poorly indexed; absence proves nothing |
-| X/Twitter handle or post | `search_x` | Needs credentials; absence proves nothing |
+| Claim type                                  | Tool                                                                                                           | Notes                                                                                                           |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A URL or page says X                        | `fetch_page`                                                                                                   | Fetch it yourself; never trust the plan's own summary of a page                                                 |
+| Existence, version, release, "X supports Y" | `search_web` (use `domain="official-site.com"`), then `fetch_page` on the changelog or docs                    | Use the `domain` parameter, not `site:` in the query: `site:` is not honoured when the search falls back to Exa |
+| Recent event or "latest" claim              | `search_web` with `search_type="news"` and `time_range`                                                        | Check the date on every result                                                                                  |
+| GitHub repo, issue, or PR                   | `search_github` (short title-like keywords; supports `repo:owner/name`), `get_github_issue` for a specific URL | Needs `GITHUB_TOKEN` or an authenticated `gh`                                                                   |
+| Paper or citation                           | `search_arxiv` (`ti:`, `au:` prefixes), else `search_web`                                                      | Check authors, year, and that the paper says what the plan claims                                               |
+| Background fact, definition                 | `search_wikipedia`                                                                                             | Lead with primary sources where they exist                                                                      |
+| "Developers prefer X", community sentiment  | `search_hackernews`, `search_web` (provider="ddg", domain="reddit.com")                                        | Opinion evidence only, never proof of a fact                                                                    |
+| Person, company, job                        | `search_linkedin`, `search_web`                                                                                | Poorly indexed; absence proves nothing                                                                          |
+| X/Twitter handle or post                    | `search_x`                                                                                                     | Needs credentials; absence proves nothing                                                                       |
 
 Not useful for review: `search_digg`, `search_techmeme`, `search_polymarket`, `rerank_results`.
 

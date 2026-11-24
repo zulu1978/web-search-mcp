@@ -1,6 +1,6 @@
 ---
 name: research
-description: Research a topic across many sources and synthesize what the evidence says - current events, products and tools, people, technical concepts, "what are people saying about X", "X vs Y" comparisons, "what's the best Z", recommendations, trend checks, or background before a decision. Use whenever the user wants more than one quick lookup or asks to look into, dig into, compare, survey, or get the landscape on something, even if they don't say "research". Uses web, Reddit, Hacker News, GitHub, X, arXiv, Wikipedia, Techmeme, Digg, Polymarket, and LinkedIn via the OmniSearch MCP, then writes a cited report. Not for fixing bugs (use debug) or fact-checking an existing plan (use review-plan).
+description: Research a topic across many sources and synthesize what the evidence says - current events, products and tools, people, technical concepts, "what are people saying about X", "X vs Y" comparisons, "what's the best Z", recommendations, trend checks, or background before a decision. Use whenever the user wants more than one quick lookup or asks to look into, dig into, compare, survey, or get the landscape on something, even if they don't say "research". Uses web, Hacker News, GitHub, X, arXiv, Wikipedia, Techmeme, Digg, Polymarket, and LinkedIn via the OmniSearch MCP, then writes a cited report. Not for fixing bugs (use debug) or fact-checking an existing plan (use review-plan).
 ---
 
 # Deep Research
@@ -9,7 +9,7 @@ description: Research a topic across many sources and synthesize what the eviden
 
 Research is breadth-first, then depth-first. Map the landscape wide, then read the highest-signal sources in full. Do not jump to one source type and call it done: each platform shows a different facet of the topic.
 
-Good research answers not just *what* happened, but *who* is saying it, *how confident* the evidence is, and *what the competing narratives are*. A claim found in 3+ independent sources is stronger than any single source.
+Good research answers not just _what_ happened, but _who_ is saying it, _how confident_ the evidence is, and _what the competing narratives are_. A claim found in 3+ independent sources is stronger than any single source.
 
 **Ground the synthesis in what the sources actually say, not in what you already believed.** If sources use a name or term you would have mapped to something you know, check before assuming they mean the same thing. Conflating look-alike names is the commonest way research goes wrong.
 
@@ -19,37 +19,37 @@ All tools come from the OmniSearch MCP server. Use the bare names; the client ma
 
 Independent calls can run in parallel. Keep batches modest (DuckDuckGo rate-limits; a 429 means retry later, not "nothing found").
 
-| Topic type | Tool | Notes |
-| --- | --- | --- |
-| Anything: first pass | `search_web` | Default `max_results` is 5; use 8-10 for research. `search_type="news"` for news, `time_range` ("d", "w", "m", "y") for recency, `domain` to scope to one site |
-| Read a source in full | `fetch_page` | Needed for every long-form source you plan to cite in depth |
-| Background, definitions | `search_wikipedia` | Full text of the top article |
-| Academic work | `search_arxiv` | Field prefixes: `ti:`, `au:`, `abs:`, `cat:` |
-| Real-user experience, opinions | `search_reddit` | Use `subreddits=[...]` |
-| Tech debate, expert critique | `search_hackernews` | `from_date`/`to_date` only work together |
-| Open-source projects, roadmaps | `search_github`, `get_github_issue` | Needs `GITHUB_TOKEN` or `gh`; title-only search, sorted by reactions |
-| Real-time reaction, announcements | `search_x` | Needs credentials; high noise |
-| AI industry discourse | `search_digg` | Needs `digg-pp-cli` on PATH |
-| Tech industry news | `search_techmeme` | Needs `techmeme-pp-cli` on PATH |
-| Forecasts, real-money odds on events | `search_polymarket` | |
-| People, companies, jobs | `search_linkedin` | Poorly indexed |
-| Trim a large pile of snippets | `rerank_results` | Token-overlap scoring only |
+| Topic type                           | Tool                                | Notes                                                                                                                                                          |
+| ------------------------------------ | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anything: first pass                 | `search_web`                        | Default `max_results` is 5; use 8-10 for research. `search_type="news"` for news, `time_range` ("d", "w", "m", "y") for recency, `domain` to scope to one site |
+| Read a source in full                | `fetch_page`                        | Needed for every long-form source you plan to cite in depth                                                                                                    |
+| Background, definitions              | `search_wikipedia`                  | Full text of the top article                                                                                                                                   |
+| Academic work                        | `search_arxiv`                      | Field prefixes: `ti:`, `au:`, `abs:`, `cat:`                                                                                                                   |
+| Tech debate, expert critique         | `search_hackernews`                 | `from_date`/`to_date` only work together                                                                                                                       |
+| Open-source projects, roadmaps       | `search_github`, `get_github_issue` | Needs `GITHUB_TOKEN` or `gh`; title-only search, sorted by reactions                                                                                           |
+| Real-time reaction, announcements    | `search_x`                          | Needs credentials; high noise                                                                                                                                  |
+| AI industry discourse                | `search_digg`                       | Needs `digg-pp-cli` on PATH                                                                                                                                    |
+| Tech industry news                   | `search_techmeme`                   | Needs `techmeme-pp-cli` on PATH                                                                                                                                |
+| Forecasts, real-money odds on events | `search_polymarket`                 |                                                                                                                                                                |
+| People, companies, jobs              | `search_linkedin`                   | Poorly indexed                                                                                                                                                 |
+| Trim a large pile of snippets        | `rerank_results`                    | Token-overlap scoring only                                                                                                                                     |
+| Real-user opinions (Reddit)          | `search_web`                        | Use `provider="ddg"`, `domain="reddit.com"`                                                                                                                    |
 
 If a credential- or CLI-gated tool errors, say so in "Gaps & uncertainty" and continue with the others; do not silently drop the platform.
 
 ## Source Weighting
 
-| Source | Signal | Best for |
-| --- | --- | --- |
-| Official docs, specs, papers (arXiv) | ★★★★★ | Ground truth, APIs, specifications |
-| GitHub (code, issues, releases) | ★★★★☆ | Open-source projects, technical evidence |
-| Hacker News comments | ★★★★☆ | Tech consensus, critical analysis |
-| Techmeme / reputable news | ★★★★☆ | What happened and when |
-| Web search (blogs, news) | ★★★☆☆ | Broad coverage, multiple viewpoints |
-| Reddit discussions | ★★★☆☆ | Real-user opinions, practical experience |
-| Polymarket | ★★★☆☆ | Crowd probability on a dated, resolvable event |
-| Wikipedia | ★★★☆☆ | Orientation; follow its citations for anything load-bearing |
-| Digg clusters, X/Twitter | ★★☆☆☆ | Real-time signal, expert takes (high noise) |
+| Source                               | Signal | Best for                                                    |
+| ------------------------------------ | ------ | ----------------------------------------------------------- |
+| Official docs, specs, papers (arXiv) | ★★★★★  | Ground truth, APIs, specifications                          |
+| GitHub (code, issues, releases)      | ★★★★☆  | Open-source projects, technical evidence                    |
+| Hacker News comments                 | ★★★★☆  | Tech consensus, critical analysis                           |
+| Techmeme / reputable news            | ★★★★☆  | What happened and when                                      |
+| Web search (blogs, news)             | ★★★☆☆  | Broad coverage, multiple viewpoints                         |
+| Reddit (via `search_web`, DDG)       | ★★★☆☆  | Real-user opinions, practical experience                    |
+| Polymarket                           | ★★★☆☆  | Crowd probability on a dated, resolvable event              |
+| Wikipedia                            | ★★★☆☆  | Orientation; follow its citations for anything load-bearing |
+| Digg clusters, X/Twitter             | ★★☆☆☆  | Real-time signal, expert takes (high noise)                 |
 
 Cross-platform corroboration beats any single source type. A claim on Reddit, HN, and a blog is stronger than one whitepaper.
 
@@ -71,14 +71,14 @@ Before community searches, resolve platform-scoped targets. A few lookups here s
 
 **Subreddits:** run `search_web` for `{topic} subreddit` to find 3-5 relevant subreddits. For product or tool topics, add 2-3 category-peer subs, where cross-product discussion actually happens:
 
-| Category | Peer subs |
-| --- | --- |
-| AI image gen | `StableDiffusion, midjourney, dalle2, aiArt` |
-| AI video gen | `aivideo, StableDiffusion, runwayml, singularity` |
-| AI music gen | `SunoAI, udiomusic, aimusic` |
-| AI coding | `ChatGPTCoding, LocalLLaMA, singularity` |
-| AI chat models | `LocalLLaMA, ChatGPT, ClaudeAI, singularity` |
-| SaaS/productivity | `SaaS, productivity, Entrepreneur` |
+| Category          | Peer subs                                         |
+| ----------------- | ------------------------------------------------- |
+| AI image gen      | `StableDiffusion, midjourney, dalle2, aiArt`      |
+| AI video gen      | `aivideo, StableDiffusion, runwayml, singularity` |
+| AI music gen      | `SunoAI, udiomusic, aimusic`                      |
+| AI coding         | `ChatGPTCoding, LocalLLaMA, singularity`          |
+| AI chat models    | `LocalLLaMA, ChatGPT, ClaudeAI, singularity`      |
+| SaaS/productivity | `SaaS, productivity, Entrepreneur`                |
 
 **X handles:** for person or product topics, `search_web` for `{topic} X handle` to find the primary handle and 1-2 commentators.
 
@@ -104,16 +104,16 @@ Pick the 2-4 strongest long-form sources from Phase 1 (official docs, a substant
 
 Mine 3-4 platforms with the resolved subreddits, handles, and repos:
 
-| Platform | How | Look for |
-| --- | --- | --- |
-| `search_reddit` | Topic + `subreddits` | Real experiences, complaints, workarounds. Top comments are highest signal |
-| `search_hackernews` | Topic + keywords | The *why* behind the news; comments from domain experts |
-| `search_github` | Short topic keywords, `repo:` scoping | Roadmap signals, breaking changes, community wishlists |
-| `search_x` | Topic + resolved handles | Real-time reactions, expert threads, announcements |
+| Platform            | How                                                      | Look for                                                |
+| ------------------- | -------------------------------------------------------- | ------------------------------------------------------- |
+| `search_web`        | `provider="ddg"`, `domain="reddit.com"`, `query={topic}` | Real experiences, complaints, workarounds               |
+| `search_hackernews` | Topic + keywords                                         | The _why_ behind the news; comments from domain experts |
+| `search_github`     | Short topic keywords, `repo:` scoping                    | Roadmap signals, breaking changes, community wishlists  |
+| `search_x`          | Topic + resolved handles                                 | Real-time reactions, expert threads, announcements      |
 
 Per-platform notes:
 
-- **Reddit:** when a recommendation thread has multiple independent replies converging on the same answer, note it. This "Reply Cluster" is the strongest form of community endorsement. Read the top comments and their scores.
+- **Reddit (via `search_web`, DDG):** when a recommendation thread has multiple independent replies converging on the same answer, note it. This "Reply Cluster" is the strongest form of community endorsement. Top comments are highest signal — but DDG results lack scores; read the threads for quotes.
 - **HN:** results carry `top_comments` and `comment_insights`; use them before fetching threads.
 - **GitHub:** results carry `state`, `labels`, `engagement.reactions`, and (for top hits) `top_comments`. Closed PRs show how something was fixed. Use `get_github_issue` for a full thread.
 - **X:** results carry engagement (likes, retweets, replies) but it is a noisy, short-horizon signal. Corroborate against other sources.
@@ -135,7 +135,7 @@ Every report follows these rules; the templates below already comply.
 
 **LAW 1 - Badge on line 1.** `🔍 deep-research · {YYYY-MM-DD}` using today's actual date, then one blank line, then the report. No title and no preamble before or after the badge. Never copy a date from an example.
 
-**LAW 2 - No em-dashes (`—`) or en-dashes (`–`).** Use ` - ` (hyphen with spaces) everywhere in your output. Exception: quoted content.
+**LAW 2 - No em-dashes (`—`) or en-dashes (`–`).** Use `-` (hyphen with spaces) everywhere in your output. Exception: quoted content.
 
 **LAW 3 - No `##` section headers in the body.** Narrative uses bold-lead-in paragraphs. Exception: comparison mode, which allows the four headers it names.
 
@@ -185,15 +185,15 @@ Some things you could ask next:
 
 Rank by **signal quality**, not mention count. The common failure is leading with "Python has 15 mentions" when the real story is a domain expert switching to Go.
 
-| Signal | Weight | Example |
-| --- | --- | --- |
-| Practitioner testimony with specifics | Highest | "I use X for Y and here's why" |
-| Expert defection | High | Domain insider publicly switching |
-| Measurable benchmark | High | "43.7% latency win" |
-| Reasoned comparison | Medium | Side-by-side with tradeoffs |
-| Multiple unaffiliated voices concur | Medium | Various people saying the same thing |
-| Descriptive mention (exists) | Low | "X is a Python framework" |
-| Promotional / bootcamp | Skip | "Comment CODE for my course" |
+| Signal                                | Weight  | Example                              |
+| ------------------------------------- | ------- | ------------------------------------ |
+| Practitioner testimony with specifics | Highest | "I use X for Y and here's why"       |
+| Expert defection                      | High    | Domain insider publicly switching    |
+| Measurable benchmark                  | High    | "43.7% latency win"                  |
+| Reasoned comparison                   | Medium  | Side-by-side with tradeoffs          |
+| Multiple unaffiliated voices concur   | Medium  | Various people saying the same thing |
+| Descriptive mention (exists)          | Low     | "X is a Python framework"            |
+| Promotional / bootcamp                | Skip    | "Comment CODE for my course"         |
 
 Lead with what changed recently, not the status-quo baseline. A status-quo leader with no new movement is a footer item.
 
@@ -231,7 +231,7 @@ Some things you could ask next:
 
 ### Comparison (X vs Y)
 
-**Cost:** each entity needs its own Phase 1-3 cycle, so two entities take roughly 10-14 tool calls. For three or more, offer one focused comparison instead of exhaustive per-entity research. Scope early with `subreddits` and resolved handles to avoid wasted searches.
+**Cost:** each entity needs its own Phase 1-3 cycle, so two entities take roughly 10-14 tool calls. For three or more, offer one focused comparison instead of exhaustive per-entity research. Scope early with `domain="reddit.com"` queries and resolved handles to avoid wasted searches.
 
 The four headers `## Quick Verdict`, `## {Entity}`, `## Head-to-Head`, and `## The Bottom Line` are the only `##` headers allowed (an exception to LAW 3). There is no separate title line, so LAW 1 holds.
 
@@ -309,4 +309,4 @@ Answer follow-up questions on the same topic from the evidence you already gathe
 - **Zero results:** widen the query and check for typos. If still empty, say "no significant discussion found" rather than implying the thing does not exist.
 - **Conflicting evidence:** present both sides with source authority notes. Do not cherry-pick.
 - **Breaking news:** `search_web` with `search_type="news"` and a short `time_range`, plus `search_x`. Timestamp everything and flag volatility.
-- **SEO pollution:** scope `search_web` with `domain` to known-good sites. With `provider="ddg"` you can add `-site:spam-site.com` exclusions (not supported on Exa). Community platforms (Reddit, HN) resist SEO gaming.
+- **SEO pollution:** scope `search_web` with `domain` to known-good sites. With `provider="ddg"` you can add `-site:spam-site.com` exclusions (not supported on Exa). Community platforms (HN) resist SEO gaming.

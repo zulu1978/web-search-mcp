@@ -20,8 +20,8 @@ from .._models import (
     PageResponse,
     SearchRequest,
     SearchResponse,
-    SearchResult,
 )
+from .._models.responses import items_to_search_response
 from .._utils import RateLimiter, format_error
 from .exa import exa_fetch
 
@@ -112,13 +112,14 @@ def ddg_search(request: SearchRequest) -> SearchResponse | ErrorResponse:
 
             has_more = len(raw_results) >= request.max_results
 
-            return SearchResponse(
-                query=request.query,
-                search_type=request.search_type,
-                total_results=len(raw_results),
-                results=[SearchResult(**res) for res in raw_results],
-                has_more=has_more,
-                next_page=None,
+            url_key = "href" if request.search_type == "text" else "url"
+            return items_to_search_response(
+                raw_results,
+                request.query,
+                request.search_type,
+                title_key="title",
+                url_key=url_key,
+                body_builder=lambda r: r.get("body"),
             )
     except Exception as e:
         logger.exception("DuckDuckGo search failed for query %r", request.query)

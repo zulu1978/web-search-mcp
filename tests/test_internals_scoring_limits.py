@@ -51,7 +51,7 @@ def test_compute_relevance_engagement_capped() -> None:
 
 
 def test_depth_limits_cover_expected_platforms() -> None:
-    for platform in ("github", "hackernews", "reddit", "x", "linkedin"):
+    for platform in ("github", "hackernews", "x", "linkedin"):
         assert platform in limits.DEPTH_LIMITS
         assert limits.DEPTH_LIMITS[platform].keys() == {"quick", "default", "deep"}
 
@@ -59,7 +59,7 @@ def test_depth_limits_cover_expected_platforms() -> None:
 def test_enrich_limits_exclude_x() -> None:
     # X has no comment-enrichment tier
     assert "x" not in limits.ENRICH_LIMITS
-    for platform in ("github", "hackernews", "reddit", "linkedin"):
+    for platform in ("github", "hackernews", "linkedin"):
         assert platform in limits.ENRICH_LIMITS
 
 

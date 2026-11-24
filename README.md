@@ -22,17 +22,16 @@ The server provides a diverse suite of tools categorized by their primary use ca
 
 ### 💬 Social & Community Intelligence
 
-| Tool                | Description                                                                                                                                      | Best For                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `search_reddit`     | Keyless search for community discussions, opinions, and real-world user experiences via RSS + Shreddit enrichment + Arctic-Shift score backfill. | Product reviews, community sentiment, troubleshooting  |
-| `search_hackernews` | Technical discourse, startup news, and developer opinions via the Algolia HN API.                                                                | Tech news, startup discussions, developer opinions     |
-| `search_github`     | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Requires `gh` CLI or `GITHUB_TOKEN`.                         | Bug tracking, feature requests, community sentiment    |
-| `get_github_issue`  | Fetch full conversation threads from GitHub Issues/PRs, sorted by reactions with author/date/reactions metadata.                                 | Deep-diving into specific issues/PRs                   |
-| `search_x`          | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key).                                  | Breaking news, community reactions, engagement signals |
-| `search_linkedin`   | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                                               | Professional profiles, company research, job search    |
-| `search_digg`       | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.                                | AI trends, curated high-signal discourse               |
-| `search_techmeme`   | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                                            | Tech industry news, major announcements                |
-| `search_polymarket` | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                                            | Forecasting, sentiment, real-money odds on events      |
+| Tool                | Description                                                                                                              | Best For                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `search_hackernews` | Technical discourse, startup news, and developer opinions via the Algolia HN API.                                        | Tech news, startup discussions, developer opinions     |
+| `search_github`     | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Requires `gh` CLI or `GITHUB_TOKEN`. | Bug tracking, feature requests, community sentiment    |
+| `get_github_issue`  | Fetch full conversation threads from GitHub Issues/PRs, sorted by reactions with author/date/reactions metadata.         | Deep-diving into specific issues/PRs                   |
+| `search_x`          | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key).          | Breaking news, community reactions, engagement signals |
+| `search_linkedin`   | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                       | Professional profiles, company research, job search    |
+| `search_digg`       | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.        | AI trends, curated high-signal discourse               |
+| `search_techmeme`   | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                    | Tech industry news, major announcements                |
+| `search_polymarket` | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                    | Forecasting, sentiment, real-money odds on events      |
 
 ### 🎓 Academic & Reference
 
@@ -296,9 +295,6 @@ get_github_issue(url="https://github.com/astral-sh/uv/issues/1")
 ### Community Sentiment
 
 ```python
-# Reddit discussions
-search_reddit(query="Best mechanical keyboards 2024", subreddits=["MechanicalKeyboards"])
-
 # Hacker News technical discourse
 search_hackernews(query="MCP server architecture")
 
@@ -307,6 +303,9 @@ search_linkedin(query="site reliability engineer", content_type="people")
 search_linkedin(query="machine learning startup", content_type="companies")
 search_linkedin(query="kubernetes devops", content_type="jobs")
 search_linkedin(query="AI agents", content_type="posts")
+
+# Reddit via general web search (DDG provider)
+search_web(query="Best mechanical keyboards 2024", provider="ddg", domain="reddit.com")
 ```
 
 ### Academic Research
@@ -376,13 +375,6 @@ web_search_mcp/
 │   ├── linkedin/          # LinkedIn search via DDG + Jina Reader
 │   │   ├── __init__.py    # LinkedIn search tool registration
 │   │   └── client.py      # DDG search + Jina Reader enrichment
-│   ├── reddit/        # RSS + Shreddit keyless pipeline
-│   │   ├── client.py      # HTTP client with RSS parsing
-│   │   ├── parsers.py     # RSS/HTML parsers
-│   │   ├── models.py      # Shreddit card parsing
-│   │   ├── engine.py      # Search pipeline + arctic-shift backfill
-│   │   ├── arctic_shift.py # Arctic-Shift score enrichment
-│   │   └── _utils.py      # Shared HTML/regex helpers
 │   └── x.py               # X/Twitter search via Xquik API or vendored Bird CLI
 ├── tools/                 # Specialized reference utilities
 │   ├── arxiv.py           # arXiv paper search (Lucene field prefixes)

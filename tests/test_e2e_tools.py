@@ -78,6 +78,21 @@ def test_search_web_provider_ddg() -> None:
     _check("search_web_ddg_provider", ok, detail)
 
 
+def test_search_web_ddg_news() -> None:
+    from web_search_mcp._models.requests import SearchRequest
+    from web_search_mcp.search.ddg import ddg_search
+
+    req = SearchRequest(query="Python 3.13 release", max_results=2, search_type="news")
+    result = ddg_search(req)
+    ok = isinstance(result, SearchResponse) and len(result.results) > 0
+    detail = (
+        f"results={result.total_results}, search_type={result.search_type}"
+        if isinstance(result, SearchResponse)
+        else f"type={type(result).__name__}"
+    )
+    _check("search_web_ddg_news", ok, detail)
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  2. fetch_page
 # ═══════════════════════════════════════════════════════════════════════════
@@ -93,22 +108,6 @@ def test_fetch_page() -> None:
     else:
         err = getattr(result, "error", str(result))
         _check("fetch_page", False, f"ErrorResponse: {err}")
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-#  3. search_reddit
-# ═══════════════════════════════════════════════════════════════════════════
-
-
-def test_search_reddit() -> None:
-    from web_search_mcp.social.reddit import reddit_search_tool
-
-    result = reddit_search_tool(
-        query="Python", max_results=3, depth="quick", response_format="json"
-    )
-    n = result.total_results if isinstance(result, SearchResponse) else 0
-    ok = isinstance(result, SearchResponse) and len(result.results) > 0
-    _check("search_reddit", ok, f"posts={n}", warn_if_fail=True)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -281,8 +280,8 @@ def main() -> int:
         ("search_web", test_search_web),
         ("search_web_exa", test_search_web_exa),
         ("search_web_ddg_provider", test_search_web_provider_ddg),
+        ("search_web_ddg_news", test_search_web_ddg_news),
         ("fetch_page", test_fetch_page),
-        ("search_reddit", test_search_reddit),
         ("search_hackernews", test_search_hackernews),
         ("search_github", test_search_github),
         ("search_x", test_search_x),

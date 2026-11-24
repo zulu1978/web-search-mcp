@@ -1,8 +1,8 @@
-# Free Sources Integration (Digg, Techmeme, Polymarket, Arctic-Shift)
+# Free Sources Integration (Digg, Techmeme, Polymarket)
 
 **Date**: 2026-10-04
 **Status**: Accepted — implemented
-**Refs**: [`tools/digg.py`](../web_search_mcp/tools/digg.py), [`tools/techmeme.py`](../web_search_mcp/tools/techmeme.py), [`tools/polymarket.py`](../web_search_mcp/tools/polymarket.py), [`social/reddit/arctic_shift.py`](../web_search_mcp/social/reddit/arctic_shift.py)
+**Refs**: [`tools/digg.py`](../web_search_mcp/tools/digg.py), [`tools/techmeme.py`](../web_search_mcp/tools/techmeme.py), [`tools/polymarket.py`](../web_search_mcp/tools/polymarket.py)
 
 ## Problem
 
@@ -11,7 +11,6 @@ The project needed to add high-value free search sources inspired by the last30d
 - **Digg AI 1000** — Curated AI discourse clusters from ~1000 high-signal X accounts
 - **Techmeme** — Editorial tech news from live archive (2005+)
 - **Polymarket** — Prediction markets with real-money odds via Gamma API
-- **Arctic-Shift** — Reddit score backfill for RSS-only posts
 
 All sources must be **free, no API keys required**, and follow the project's architecture patterns.
 
@@ -23,12 +22,11 @@ All sources must be **free, no API keys required**, and follow the project's arc
 
 ### Source Classification
 
-| Source       | Type                    | Auth | Gating Mechanism                   |
-| ------------ | ----------------------- | ---- | ---------------------------------- |
-| Digg         | CLI (`digg-pp-cli`)     | None | Binary-on-PATH                     |
-| Techmeme     | CLI (`techmeme-pp-cli`) | None | Binary-on-PATH                     |
-| Polymarket   | HTTP API (Gamma)        | None | Always available                   |
-| Arctic-Shift | HTTP API                | None | Always available (internal helper) |
+| Source     | Type                    | Auth | Gating Mechanism |
+| ---------- | ----------------------- | ---- | ---------------- |
+| Digg       | CLI (`digg-pp-cli`)     | None | Binary-on-PATH   |
+| Techmeme   | CLI (`techmeme-pp-cli`) | None | Binary-on-PATH   |
+| Polymarket | HTTP API (Gamma)        | None | Always available |
 
 ### CLI-Based Source Pattern (Digg, Techmeme)
 
@@ -109,13 +107,6 @@ ENRICH_LIMITS = {
 - **Topic filtering**: Proportional word overlap with domain-word fallback for sweeps
 - **Relevance**: 70% content + 30% engagement (volume/liquidity)
 
-### Arctic-Shift (`social/reddit/arctic_shift.py`)
-
-- **API**: `https://arctic-shift.photon-reddit.com/api/posts/ids` (batch 50 IDs, max 3 batches)
-- **Pacing**: 0.4s between batches, in-run cache
-- **Listing fallback**: `/api/posts/search?subreddit=r/name&limit=N&sort=desc` for shreddit supplement
-- **Integration**: Called from `engine.py:_discover()` to backfill scores for RSS-only posts
-
 ## Configuration
 
 ### Environment Variables (via `settings.py`)
@@ -143,11 +134,11 @@ ENRICH_LIMITS = {
 
 ## Security
 
-| Source                       | Risk              | Mitigation                                                  |
-| ---------------------------- | ----------------- | ----------------------------------------------------------- |
-| Digg/Techmeme CLI            | Command injection | List-based `subprocess.run`, `shutil.which` for binary path |
-| Polymarket/Arctic-Shift HTTP | SSRF              | Uses shared `get_json_client` with `validate_url`           |
-| All                          | No secrets        | No API keys required                                        |
+| Source            | Risk              | Mitigation                                                  |
+| ----------------- | ----------------- | ----------------------------------------------------------- |
+| Digg/Techmeme CLI | Command injection | List-based `subprocess.run`, `shutil.which` for binary path |
+| Polymarket HTTP   | SSRF              | Uses shared `get_json_client` with `validate_url`           |
+| All               | No secrets        | No API keys required                                        |
 
 ## Testing
 

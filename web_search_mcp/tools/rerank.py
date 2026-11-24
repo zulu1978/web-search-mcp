@@ -8,7 +8,7 @@ from web_search_mcp._utils.scoring import token_overlap_relevance
 
 # Type ignore for flashrank - no stubs available
 try:
-    from flashrank import Ranker, RerankRequest  # type: ignore[import-untyped]
+    from flashrank import Ranker, RerankRequest  # type: ignore[import-not-found]
 except ImportError:
     Ranker = None  # type: ignore[assignment,misc]
     RerankRequest = None  # type: ignore[assignment,misc]

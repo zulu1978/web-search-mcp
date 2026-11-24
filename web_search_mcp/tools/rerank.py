@@ -33,7 +33,7 @@ def _length_penalty(text: str) -> float:
 def _ngrams(text: str, n: int = 3) -> set[str]:
     """Extract character n-grams from text."""
     text = text.lower()
-    return {text[i:i+n] for i in range(len(text) - n + 1)}
+    return {text[i : i + n] for i in range(len(text) - n + 1)}
 
 
 def _jaccard_similarity(a: str, b: str, n: int = 3) -> float:
@@ -139,11 +139,13 @@ def _rerank_flashrank(
 
     scored = []
     for result in results:
-        scored.append({
-            "document": result["text"],
-            "score": float(result["score"]),
-            "index": result["id"],
-        })
+        scored.append(
+            {
+                "document": result["text"],
+                "score": float(result["score"]),
+                "index": result["id"],
+            }
+        )
     return scored
 
 
@@ -246,6 +248,7 @@ def rerank_documents(
             if k in default_weights:
                 default_weights[k] = v
     weights = default_weights
+
     # Attach parent_id to scored items for chunk diversity enforcement
     def _attach_parent_ids(items: list[dict]) -> None:
         if documents_meta:
@@ -265,11 +268,13 @@ def rerank_documents(
         for idx, doc in enumerate(documents):
             meta = documents_meta[idx] if documents_meta and idx < len(documents_meta) else {}
             meta_boost = _compute_metadata_boost(meta, weights)
-            results.append({
-                "document": doc,
-                "score": round(max(0.0, meta_boost), 3),
-                "index": idx,
-            })
+            results.append(
+                {
+                    "document": doc,
+                    "score": round(max(0.0, meta_boost), 3),
+                    "index": idx,
+                }
+            )
         if top_n is not None:
             return results[:top_n]
         return results
@@ -280,12 +285,14 @@ def rerank_documents(
             scored = _rerank_flashrank(query, documents, model)
         except ImportError:
             import logging
+
             logging.getLogger(__name__).warning(
                 "FlashRank not available, falling back to token_overlap"
             )
             backend = "token_overlap"
         except Exception as e:
             import logging
+
             logging.getLogger(__name__).warning(
                 f"FlashRank error: {e}, falling back to token_overlap"
             )
@@ -351,21 +358,21 @@ def rerank_documents(
             neural_scored = _rerank_flashrank(query, documents, model)
         except ImportError:
             import logging
+
             logging.getLogger(__name__).warning(
                 "FlashRank not available, using token_overlap only for hybrid"
             )
             neural_scored = [
-                {"document": d, "score": 0.0, "index": i}
-                for i, d in enumerate(documents)
+                {"document": d, "score": 0.0, "index": i} for i, d in enumerate(documents)
             ]
         except Exception as e:
             import logging
+
             logging.getLogger(__name__).warning(
                 f"FlashRank error: {e}, using token_overlap only for hybrid"
             )
             neural_scored = [
-                {"document": d, "score": 0.0, "index": i}
-                for i, d in enumerate(documents)
+                {"document": d, "score": 0.0, "index": i} for i, d in enumerate(documents)
             ]
 
         # Blend scores
@@ -395,8 +402,7 @@ def rerank_documents(
 
     else:
         raise ValueError(
-            f"Unknown backend: {backend}. "
-            "Use 'token_overlap', 'flashrank', or 'hybrid'"
+            f"Unknown backend: {backend}. Use 'token_overlap', 'flashrank', or 'hybrid'"
         )
 
     # Sort descending by score

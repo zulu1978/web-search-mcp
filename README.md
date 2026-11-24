@@ -11,7 +11,7 @@ A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP** t
 
 ## 🚀 Features
 
-The server provides a diverse suite of tools categorized by their primary use case:
+The server provides 14 tools categorized by their primary use case:
 
 ### 🌐 General Web Search & Retrieval
 
@@ -73,7 +73,7 @@ The server provides a diverse suite of tools categorized by their primary use ca
 
 ## ⚙️ Installation
 
-You have three options depending on your use case:
+You have four options depending on your use case:
 
 ### Option A: Quick Run (via `uvx`)
 
@@ -133,8 +133,6 @@ Once the server is running, try a simple search:
 search_web(query="current weather in Tokyo")
 ```
 
----
-
 ### Option D: Plugin Install
 
 Install as a plugin for quick access from any project:
@@ -185,6 +183,8 @@ List configured servers:
 opencode mcp list
 ```
 
+---
+
 ## 🔐 Configuration & Authentication
 
 Most tools work **out of the box with zero configuration**. The following environment variables are only needed for premium or authenticated features.
@@ -192,7 +192,7 @@ Most tools work **out of the box with zero configuration**. The following enviro
 ### Environment Variables Reference
 
 | Variable                      | Required For                                                                      | How to Get It                                               |
-| :---------------------------- | :-------------------------------------------------------------------------------- | :---------------------------------------------------------- |
+| ----------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                                        | Sign up at [exa.ai](https://exa.ai)                         |
 | `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                          | Generate a [GitHub PAT](https://github.com/settings/tokens) |
 | `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                          | Session cookie from x.com (see below)                       |
@@ -365,62 +365,16 @@ rerank_results(
 
 ---
 
-## 🏗️ Project Structure
+## 🛠️ Troubleshooting
 
-```
-web_search_mcp/
-├── server.py              # Entry point: FastMCP init, @mcp.tool registrations
-├── search/                # Search engine implementations
-│   ├── ddg.py             # DuckDuckGo search + trafilatura page fetch
-│   └── exa.py             # Exa SDK search & content fetch (lazy-init client)
-├── social/                # Community platform integrations
-│   ├── github.py          # GitHub Search API + gh CLI issue rendering
-│   ├── hackernews.py      # Algolia HN API + comment enrichment
-│   ├── linkedin/          # LinkedIn search via DDG + Jina Reader
-│   │   ├── __init__.py    # LinkedIn search tool registration
-│   │   └── client.py      # DDG search + Jina Reader enrichment
-│   └── x.py               # X/Twitter search via Xquik API or vendored Bird CLI
-├── tools/                 # Specialized reference utilities
-│   ├── arxiv.py           # arXiv paper search (Lucene field prefixes)
-│   ├── wikipedia.py       # Wikipedia MediaWiki API
-│   ├── digg.py            # Digg AI 1000 clusters via digg-pp-cli
-│   ├── techmeme.py        # Techmeme tech news via techmeme-pp-cli
-│   ├── polymarket.py      # Polymarket prediction markets via Gamma API
-│   └── rerank.py          # Rerank documents against a query (token_overlap / flashrank / hybrid)
-├── _config/               # Settings, env vars, rate limits, depth tiers
-│   ├── settings.py        # pydantic-settings (EXA_API_KEY, SEARCH_MCP_ prefix)
-│   └── limits.py          # Per-platform quick/default/deep limits, timeouts
-├── _http/                 # Shared HTTP + SSRF protection
-│   └── client.py          # validate_url, http_client, get_json_client
-├── _models/               # Pydantic request/response models
-│   ├── requests.py        # SearchRequest
-│   ├── responses.py       # ErrorResponse, SearchResponse, PageResponse
-│   └── types.py           # Depth, ResponseFormat, SearchType, FetchOutputFormat
-├── _utils/                # Shared helpers
-│   ├── dates.py           # Time-range and date-window utilities
-│   ├── formatting.py      # Markdown formatters, date/epoch utils
-│   ├── rate_limiter.py    # Token-bucket rate limiter
-│   └── scoring.py         # Relevance scoring
-└── vendor/                # Vendored third-party tools
-    └── bird-search/       # Node.js CLI for X/Twitter search (fallback when XQUIK_API_KEY unset)
-```
-
----
-
-## 🛠️ Tool Implementation Flow
-
-When adding a new tool:
-
-1. **Implement logic** in the appropriate module (`search/`, `social/`, or `tools/`)
-2. **Define models** in `_models/` (request/response types)
-3. **Register in `server.py`** using `@mcp.tool` decorator with a clear docstring (serves as the tool's description for the LLM)
-
----
-
-## 📐 Design Decisions
-
-- [**search-backend-split**](docs/design-decisions/search-backend-split.md) — Why `search_web` unifies DuckDuckGo and Exa behind a single `provider` parameter instead of exposing two separate tools.
-- [**rerank-tool**](docs/design-decisions/rerank-tool.md) — Why `rerank_results` uses three scoring backends (token_overlap/flashrank/hybrid) with metadata boosts, dedup, and chunk diversity.
+| Problem                                | Likely Cause                          | Solution                                                                         |
+| -------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
+| **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs          |
+| **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                                        |
+| **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                                     |
+| **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
+| **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |
+| **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                                 |
 
 ---
 
@@ -439,19 +393,6 @@ uv run pytest tests/test_module.py::test_function_name
 # Run with coverage
 uv run pytest --cov=web_search_mcp
 ```
-
----
-
-## 🔧 Troubleshooting
-
-| Problem                                | Likely Cause                          | Solution                                                                         |
-| :------------------------------------- | :------------------------------------ | :------------------------------------------------------------------------------- |
-| **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs          |
-| **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                                        |
-| **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                                     |
-| **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
-| **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |
-| **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                                 |
 
 ---
 

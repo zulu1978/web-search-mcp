@@ -91,3 +91,109 @@ When adding a new tool:
 1. Define the logic in the appropriate module (`search/`, `social/`, or `tools/`).
 2. Define necessary request/response models in `_models/`.
 3. Register the tool in `server.py` using the `@mcp.tool` decorator, ensuring a clear docstring is provided as it serves as the tool's description for the LLM.
+
+---
+
+## Key Architectural Patterns
+
+### Depth Tiers (`_config/limits.py`)
+
+All social tools respect `Depth = "quick" | "default" | "deep"` with per-platform caps:
+
+- Controls result limits AND enrichment counts (comments, posts)
+- Example: GitHub `quick=15/default=30/deep=60` results, enrichment `quick=3/default=5/deep=8`
+
+### SSRF Protection (`_http/client.py:validate_url`)
+
+Blocks ALL private/internal IP ranges:
+
+- Loopback (127/8, ::1)
+- Private (10/8, 172.16/12, 192.168/16, fd00::/8)
+- Link-local (169.254/16, fe80::/10)
+- Carrier-grade NAT (100.64.0.0/10)
+- Reserved (240.0.0.0/4, ::2)
+
+### Graceful Degradation
+
+- `search_web`: DDG first → Exa fallback on error/zero results
+- `fetch_page`: httpx → trafilatura → Exa server-side render (if `EXA_API_KEY` set)
+
+### Unified Response Models (`_models/responses.py`)
+
+All tools return `SearchResponse` (structured) or markdown via `format_results_markdown()`:
+
+- `SearchResult`: title, href, url, body
+- `SearchResponse`: query, search_type, total_results, results[], has_more, next_page
+- `PageResponse`: url, length, content, metadata, warning
+- `ErrorResponse`: error, details
+
+### Rate Limiting (`_utils/rate_limiter.py`)
+
+Token-bucket limiters per endpoint:
+
+- Search: 30/min (configurable via `SEARCH_MCP_RATE_LIMIT_SEARCH`)
+- Fetch: 20/min (configurable via `SEARCH_MCP_RATE_LIMIT_FETCH`)
+- GitHub: 30/min authenticated, 10/min unauthenticated
+- X: depth-based timeouts (quick=30s, default=45s, deep=60s)
+- Exa: 10/min (conservative for free tier)
+
+### Relevance Scoring (`_utils/scoring.py`)
+
+- `token_overlap_relevance(query, text)`: Jaccard-style token overlap (0-1)
+- `compute_relevance(query, title, rank_index, engagement)`: Blends rank decay + content overlap + engagement boost
+
+---
+
+## Testing Strategy
+
+Tests are organized by module with `_internals` suffix for unit tests of internal functions:
+
+| Test File                          | Covers                               |
+| ---------------------------------- | ------------------------------------ |
+| `test_exa_helpers.py`              | Exa time-range, region conversion    |
+| `test_github_internals.py`         | GitHub parsing, token resolution     |
+| `test_hackernews_internals.py`     | Algolia params, comment extraction   |
+| `test_internals_linkedin.py`       | DDG query building, Jina parsing     |
+| `test_internals_scoring_limits.py` | Scoring formulas, depth limits       |
+| `test_x.py`                        | Bird/Xquik parsing, auth checks      |
+| `test_digg_internals.py`           | CLI parsing, age conversion          |
+| `test_techmeme_internals.py`       | CLI parsing, date windowing          |
+| `test_polymarket_internals.py`     | Query expansion, topic filtering     |
+| `test_rerank.py`                   | All backends, metadata boosts, dedup |
+| `test_http_security.py`            | SSRF protection, URL validation      |
+| `test_e2e_tools.py`                | End-to-end tool smoke tests          |
+
+Run tests with: `uv run pytest [options]`
+
+---
+
+## Environment Variables (Developer Reference)
+
+| Variable                       | Default              | Purpose                              |
+| ------------------------------ | -------------------- | ------------------------------------ |
+| `EXA_API_KEY`                  | ""                   | Exa SDK initialization               |
+| `GITHUB_TOKEN`                 | ""                   | GitHub API auth (fallback to gh CLI) |
+| `AUTH_TOKEN` + `CT0`           | ""                   | X Bird CLI session cookies           |
+| `XQUIK_API_KEY`                | ""                   | Xquik API backend                    |
+| `SEARCH_MCP_USER_AGENT`        | "web-search-mcp/1.0" | HTTP User-Agent                      |
+| `SEARCH_MCP_RATE_LIMIT_SEARCH` | 30                   | Search RPM                           |
+| `SEARCH_MCP_RATE_LIMIT_FETCH`  | 20                   | Fetch RPM                            |
+
+---
+
+## Dependencies
+
+| Package                     | Purpose                |
+| --------------------------- | ---------------------- |
+| `fastmcp>=2.14.4,<3.0`      | MCP server framework   |
+| `ddgs>=9.10.0`              | DuckDuckGo search      |
+| `exa-py`                    | Exa AI SDK             |
+| `trafilatura>=1.12.0`       | HTML → text extraction |
+| `arxiv>=4.0.0`              | arXiv API client       |
+| `pydantic>=2.12.5`          | Data validation        |
+| `pydantic-settings>=2.12.0` | Settings management    |
+| `httpx>=0.28.1`             | HTTP client            |
+| `tenacity>=9.1.4`           | Retry logic            |
+| `ruff>=0.14.13`             | Lint/format (dev)      |
+| `mypy>=1.19.1`              | Type checking (dev)    |
+| `pytest>=9.0.2`             | Testing (dev)          |

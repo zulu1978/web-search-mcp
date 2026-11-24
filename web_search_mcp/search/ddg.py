@@ -110,8 +110,6 @@ def ddg_search(request: SearchRequest) -> SearchResponse | ErrorResponse:
             search_func = search_methods[request.search_type]
             raw_results = list(search_func(request.query, **kwargs))
 
-            has_more = len(raw_results) >= request.max_results
-
             url_key = "href" if request.search_type == "text" else "url"
             return items_to_search_response(
                 raw_results,

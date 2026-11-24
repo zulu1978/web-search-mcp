@@ -36,7 +36,7 @@ The project is a **FastMCP** server that exposes a suite of web search and data 
 - **Registry (`server.py`)**: The central point where `FastMCP` is initialized and tools are decorated with `@mcp.tool`. It handles the mapping between MCP tool definitions and the underlying Python implementations.
 - **Implementation Layers**:
   - `search/`: Implements core web search engines (e.g., DuckDuckGo, Exa).
-  - `social/`: Integrates with community platforms (GitHub, Reddit, Hacker News, X, LinkedIn).
+  - `social/`: Integrates with community platforms (GitHub, Hacker News, X, LinkedIn).
   - `tools/`: Contains specialized utilities (arXiv, Wikipedia, Digg, Techmeme, Polymarket, Rerank).
 - **Internal Infrastructure (`_` prefixed folders)**:
   - `_http/`: Centralized HTTP client logic to ensure consistent timeouts, headers, error handling, and SSRF protection (blocks private/internal IP addresses).
@@ -58,13 +58,6 @@ web_search_mcp/
 │   ├── linkedin/      # LinkedIn search via DDG + Jina Reader
 │   │   ├── __init__.py    # LinkedIn search tool registration
 │   │   └── client.py      # DDG search + Jina Reader enrichment
-│   ├── reddit/        # RSS + Shreddit keyless pipeline
-│   │   ├── client.py      # HTTP client with RSS parsing
-│   │   ├── parsers.py     # RSS/HTML parsers
-│   │   ├── models.py      # Shreddit card parsing
-│   │   ├── engine.py      # Search pipeline + arctic-shift backfill
-│   │   ├── arctic_shift.py # Arctic-Shift score enrichment
-│   │   └── _utils.py      # Shared HTML/regex helpers
 │   └── x.py           # X/Twitter search via Xquik API or vendored Bird CLI
 ├── tools/             # Specialized reference utilities
 │   ├── arxiv.py       # arXiv paper search

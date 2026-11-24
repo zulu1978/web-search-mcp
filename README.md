@@ -200,9 +200,9 @@ Most tools work **out of the box with zero configuration**. The following enviro
 | `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                           | Sign up at [xquik.ai](https://xquik.ai)                     |
 | `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback                         | Your SearXNG instance URL                                   |
 | `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_ | Paths to your `.md`/`.txt`/`.pdf` directories               |
-| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `reddit,x,github`)                | Source names from available sources                         |
+| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `x,github,hackernews`)            | Source names from available sources                         |
 | `SEARCH_MCP_INCLUDE_SOURCES`  | Opt-in additive sources (e.g. `perplexity,linkedin`)                              | Source names                                                |
-| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,reddit`)                                            | Source names                                                |
+| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,linkedin`)                                          | Source names                                                |
 | `SEARCH_MCP_VERIFY_FRESHNESS` | Enable default fact-checking for Polymarket odds, GitHub stars, etc. — _planned_  | `true` or `false`                                           |
 
 ### Setting Up GitHub Authentication

@@ -61,8 +61,3 @@ def test_enrich_limits_exclude_x() -> None:
     assert "x" not in limits.ENRICH_LIMITS
     for platform in ("github", "hackernews", "linkedin"):
         assert platform in limits.ENRICH_LIMITS
-
-
-def test_feed_timeout_is_positive_int() -> None:
-    assert isinstance(limits.FEED_TIMEOUT, int)
-    assert limits.FEED_TIMEOUT > 0

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
 
 from web_search_mcp._http.client import validate_url
@@ -116,4 +118,37 @@ class TestValidURLs:
         ],
     )
     def test_returns_valid_url(self, url: str) -> None:
-        assert validate_url(url) == url
+        # Literal-IP hosts skip the resolver; hostnames resolve to a public IP offline.
+        assert validate_url(url, resolver=lambda host: ["93.184.216.34"]) == url
+
+
+class TestHostnameResolution:
+    """Hostnames resolving to blocked ranges must be rejected; failure fails closed."""
+
+    @pytest.mark.parametrize(
+        "resolved",
+        [
+            ["127.0.0.1"],
+            ["169.254.169.254"],
+            ["10.0.0.1"],
+            ["192.168.1.1"],
+            ["172.16.0.1"],
+            ["::1"],
+            ["::ffff:127.0.0.1"],
+            ["93.184.216.34", "10.0.0.1"],  # blocked if ANY resolved address is blocked
+        ],
+    )
+    def test_rejects_hostname_resolving_to_blocked(self, resolved: list[str]) -> None:
+        with pytest.raises(ValueError, match="blocked address range"):
+            validate_url("https://evil.example.com/", resolver=lambda host: resolved)
+
+    def test_allows_hostname_resolving_to_public(self) -> None:
+        url = "https://example.com/"
+        assert validate_url(url, resolver=lambda host: ["93.184.216.34"]) == url
+
+    def test_fail_closed_on_resolution_failure(self) -> None:
+        def _unresolvable(host: str) -> list[str]:
+            raise socket.gaierror("name resolution failed")
+
+        with pytest.raises(ValueError, match="Could not resolve hostname"):
+            validate_url("https://unresolvable.example.com/", resolver=_unresolvable)

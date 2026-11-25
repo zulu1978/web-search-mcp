@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import ipaddress
+import socket
+from collections.abc import Callable
 from urllib.parse import urlparse
 
 import httpx
@@ -10,14 +12,46 @@ import httpx
 from .._config import settings
 
 
-def validate_url(url: str) -> str:
-    """Validate URL has a supported scheme and is not a private/internal address.
+def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Return True if *addr* falls in a non-public/internal range."""
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
+        addr = addr.ipv4_mapped
+    return addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved
+
+
+def _default_resolver(host: str) -> list[str]:
+    """Resolve *host* to all its IP address strings."""
+    infos = socket.getaddrinfo(host, None)
+    resolved: list[str] = []
+    for info in infos:
+        ip = str(info[4][0])
+        if ip not in resolved:
+            resolved.append(ip)
+    return resolved
+
+
+def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None) -> str:
+    """Validate URL has a supported scheme and does not target a private/internal address.
 
     Blocks:
     - Unsupported schemes (non-http/https)
-    - All non-public IP ranges: loopback (127/8, ::1), private (10/8, 172.16/12,
-      192.168/16, fd00::/8), link-local (169.254/16, fe80::/10), carrier-grade
-      NAT (100.64.0.0/10), and reserved (240.0.0.0/4, ::2)
+    - Literal IPs in non-public ranges: loopback (127/8, ::1), private (10/8,
+      172.16/12, 192.168/16, fd00::/8), link-local (169.254/16, fe80::/10),
+      carrier-grade NAT (100.64.0.0/10), and reserved (240.0.0.0/4, ::2)
+    - Hostnames that resolve to any of the above ranges. Resolution is
+      fail-closed: a hostname that cannot be resolved is rejected.
+
+    Args:
+        url: The URL to validate.
+        resolver: Optional hostname -> list of IP address strings. Defaults to
+            system DNS. Inject a stub in tests to stay offline.
+
+    Returns:
+        The validated URL, unchanged.
+
+    Raises:
+        ValueError: If the scheme is unsupported, the hostname is missing,
+            resolution fails, or any candidate address is blocked.
     """
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
@@ -29,19 +63,25 @@ def validate_url(url: str) -> str:
         msg = "URL has no hostname"
         raise ValueError(msg)
 
+    resolve = _default_resolver if resolver is None else resolver
+
     try:
-        addr = ipaddress.ip_address(host)
+        addresses: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = [
+            ipaddress.ip_address(host)
+        ]
     except ValueError:
-        # Domain names are resolved by the server/OS, not here.
-        return url
+        # Hostname: resolve it, failing closed on any resolution error.
+        try:
+            resolved = resolve(host)
+        except OSError as e:
+            msg = f"Could not resolve hostname: {host!r}"
+            raise ValueError(msg) from e
+        addresses = [ipaddress.ip_address(ip) for ip in resolved]
 
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-        addr = addr.ipv4_mapped
-
-    blocked = addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved
-    if blocked:
-        msg = f"URL resolves to a blocked address range: {addr}"
-        raise ValueError(msg)
+    for addr in addresses:
+        if _is_blocked_ip(addr):
+            msg = f"URL resolves to a blocked address range: {addr}"
+            raise ValueError(msg)
 
     return url
 

@@ -49,7 +49,6 @@ class PageResponse(BaseModel):
     warning: str | None = None
 
 
-
 def items_to_search_response(
     items: list[dict[str, Any]],
     query: str,
@@ -57,7 +56,7 @@ def items_to_search_response(
     *,
     title_key: str = "title",
     url_key: str = "url",
-    body_builder: Callable[[dict[str, Any]], str | None] | None = None,
+    body_builder: Callable[[dict[str, Any]], str | None],
 ) -> SearchResponse:
     """Convert a list of dict items to SearchResponse using a customizable body builder.
 
@@ -67,8 +66,7 @@ def items_to_search_response(
         search_type: Type of search ('text' or 'news').
         title_key: Dict key for the title field (default 'title').
         url_key: Dict key for the URL field (default 'url').
-        body_builder: Optional function(item) -> str for the body field.
-            If None, uses title + url as fallback.
+        body_builder: Function(item) -> str for the body field.
 
     Returns:
         SearchResponse with standardized structure.
@@ -81,15 +79,7 @@ def items_to_search_response(
         if not title and not url:
             continue
 
-        if body_builder:
-            body = body_builder(item)
-        else:
-            parts = []
-            if title:
-                parts.append(str(title))
-            if url:
-                parts.append(str(url))
-            body = " ".join(parts) if parts else None
+        body = body_builder(item)
 
         results.append(
             SearchResult(
@@ -101,6 +91,7 @@ def items_to_search_response(
         )
 
     return build_search_response(results, query, search_type=search_type)
+
 
 def build_search_response(
     results: list[SearchResult],

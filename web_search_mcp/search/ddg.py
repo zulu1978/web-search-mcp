@@ -32,13 +32,6 @@ search_rate_limiter = RateLimiter(requests_per_minute=settings.rate_limit_search
 fetch_rate_limiter = RateLimiter(requests_per_minute=settings.rate_limit_fetch)
 
 
-def _fetch_httpx(url: str, timeout: int) -> str:
-    """Fetches a URL using the shared httpx client."""
-    response = http_client.get(url, timeout=timeout)
-    response.raise_for_status()
-    return response.text
-
-
 def _request_with_fallback(url: str, timeout: int = 30, max_chars: int = 15000) -> tuple[str, bool]:
     """Fetch a URL. Tries httpx once, falls back to Exa server-side render.
 
@@ -46,7 +39,9 @@ def _request_with_fallback(url: str, timeout: int = 30, max_chars: int = 15000) 
     """
     validate_url(url)
     try:
-        return _fetch_httpx(url, timeout=timeout), False
+        response = http_client.get(url, timeout=timeout)
+        response.raise_for_status()
+        return response.text, False
     except (httpx.HTTPStatusError, httpx.RequestError) as e:
         logger.warning("httpx failed for %s (%s); using Exa fallback", url, e)
         try:
@@ -80,9 +75,6 @@ def format_search_results_markdown(results: SearchResponse | ErrorResponse) -> s
         if res.body:
             lines.append(f"   {res.body}")
         lines.append("")
-
-    if results.has_more and results.next_page:
-        lines.append(f"\n*More results available. See page {results.next_page}.*")
 
     return "\n".join(lines)
 

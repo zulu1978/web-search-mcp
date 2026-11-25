@@ -8,8 +8,6 @@ from web_search_mcp._utils.formatting import (
     date_to_unix,
     format_results_markdown,
     iso_to_date,
-    iso_to_epoch,
-    iso_utc_to_date,
     truncate_content,
     unix_to_date,
 )
@@ -81,7 +79,7 @@ class TestFormatResultsMarkdown:
 
 
 class TestDateHelpers:
-    """Test iso_to_date, iso_to_epoch, date_to_unix, unix_to_date, iso_utc_to_date."""
+    """Test iso_to_date, date_to_unix, unix_to_date."""
 
     def test_iso_to_date_valid(self) -> None:
         assert iso_to_date("2024-06-15T10:30:00Z") == "2024-06-15"
@@ -95,30 +93,11 @@ class TestDateHelpers:
         assert iso_to_date("not-a-date") is None
         assert iso_to_date("2024-13-01") is None
 
-    def test_iso_to_epoch_valid(self) -> None:
-        result = iso_to_epoch("2024-01-01T00:00:00Z")
-        assert result == 1704067200.0
-
-    def test_iso_to_epoch_none(self) -> None:
-        assert iso_to_epoch(None) is None
-        assert iso_to_epoch("") is None
-
-    def test_iso_to_epoch_invalid(self) -> None:
-        assert iso_to_epoch("garbage") is None
-
     def test_date_to_unix(self) -> None:
         assert date_to_unix("2024-01-01") == 1704067200
 
     def test_unix_to_date(self) -> None:
         assert unix_to_date(1704067200) == "2024-01-01"
-
-    def test_iso_utc_to_date_valid(self) -> None:
-        assert iso_utc_to_date(1704067200.0) == "2024-01-01"
-
-    def test_iso_utc_to_date_none_falsy(self) -> None:
-        assert iso_utc_to_date(0) is None
-        none_created: Any = None
-        assert iso_utc_to_date(none_created) is None
 
 
 class TestTokenOverlapRelevance:

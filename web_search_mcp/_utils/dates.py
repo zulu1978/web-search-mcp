@@ -40,26 +40,3 @@ def time_range_to_date_window(
             from_date = (today - delta).isoformat()
 
     return from_date, to_date
-
-
-def time_range_to_dates(
-    time_range: str | None,
-    *,
-    today: date | None = None,
-) -> tuple[str | None, str | None]:
-    """Convert time_range to Exa-compatible start_published_date / end_published_date.
-
-    Unlike time_range_to_date_window, returns None for unbounded ends.
-    """
-    if today is None:
-        today = datetime.now(UTC).date()
-
-    if not time_range:
-        return None, None
-
-    delta = _TIME_RANGE_MAP.get(time_range)
-    if not delta:
-        return None, None
-
-    from_date = (today - delta).isoformat()
-    return from_date, today.isoformat()

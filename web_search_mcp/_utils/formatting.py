@@ -88,19 +88,6 @@ def iso_to_date(value: str | None) -> str | None:
         return None
 
 
-def iso_to_epoch(value: str | None) -> float | None:
-    """Parse an ISO-8601 timestamp to a Unix epoch float."""
-    if not value:
-        return None
-    try:
-        dt = datetime.fromisoformat(value.strip())
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=UTC)
-        return dt.timestamp()
-    except (ValueError, TypeError):
-        return None
-
-
 def date_to_unix(date_str: str) -> int:
     """Convert YYYY-MM-DD to a Unix timestamp (start of day, UTC)."""
     dt = datetime.fromisoformat(date_str).replace(tzinfo=UTC)
@@ -110,13 +97,3 @@ def date_to_unix(date_str: str) -> int:
 def unix_to_date(ts: int) -> str:
     """Convert a Unix timestamp to YYYY-MM-DD (UTC)."""
     return datetime.fromtimestamp(ts, tz=UTC).strftime("%Y-%m-%d")
-
-
-def iso_utc_to_date(created_utc: Any) -> str | None:
-    """Convert a UTC epoch (e.g. Reddit created_utc) to YYYY-MM-DD, or None on bad input."""
-    if not created_utc:
-        return None
-    try:
-        return datetime.fromtimestamp(created_utc, tz=UTC).date().isoformat()
-    except (TypeError, ValueError, OSError):
-        return None

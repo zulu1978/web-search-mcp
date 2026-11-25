@@ -120,6 +120,10 @@ ENRICH_LIMITS = {
 | `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources                               |
 | `SEARCH_MCP_VERIFY_FRESHNESS` | Default fact-checking flag                         |
 
+> **Status**: the source-selection / freshness env vars above are **reserved but not yet wired** —
+> no code reads them today. Only the `limits.py` tables below are implemented (digg, techmeme,
+> polymarket).
+
 ### Limits (`limits.py`)
 
 | Source     | quick | default | deep |

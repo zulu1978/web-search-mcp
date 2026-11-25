@@ -191,19 +191,21 @@ Most tools work **out of the box with zero configuration**. The following enviro
 
 ### Environment Variables Reference
 
-| Variable                      | Required For                                                                      | How to Get It                                               |
-| ----------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                                        | Sign up at [exa.ai](https://exa.ai)                         |
-| `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                          | Generate a [GitHub PAT](https://github.com/settings/tokens) |
-| `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                          | Session cookie from x.com (see below)                       |
-| `CT0`                         | X/Twitter search via Bird CLI (required)                                          | Session cookie from x.com (see below)                       |
-| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                           | Sign up at [xquik.ai](https://xquik.ai)                     |
-| `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback                         | Your SearXNG instance URL                                   |
-| `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_ | Paths to your `.md`/`.txt`/`.pdf` directories               |
-| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `x,github,hackernews`)            | Source names from available sources                         |
-| `SEARCH_MCP_INCLUDE_SOURCES`  | Opt-in additive sources (e.g. `perplexity,linkedin`)                              | Source names                                                |
-| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,linkedin`)                                          | Source names                                                |
-| `SEARCH_MCP_VERIFY_FRESHNESS` | Enable default fact-checking for Polymarket odds, GitHub stars, etc. — _planned_  | `true` or `false`                                           |
+| Variable                      | Required For                                                                       | How to Get It                                               |
+| ----------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                                         | Sign up at [exa.ai](https://exa.ai)                         |
+| `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                           | Generate a [GitHub PAT](https://github.com/settings/tokens) |
+| `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
+| `CT0`                         | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
+| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                            | Sign up at [xquik.ai](https://xquik.ai)                     |
+| `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback — _planned_              | Your SearXNG instance URL                                   |
+| `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_  | Paths to your `.md`/`.txt`/`.pdf` directories               |
+| `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `x,github,hackernews`) — _planned_ | Source names from available sources                         |
+| `SEARCH_MCP_INCLUDE_SOURCES`  | Opt-in additive sources (e.g. `perplexity,linkedin`) — _planned_                   | Source names                                                |
+| `SEARCH_MCP_EXCLUDE_SOURCES`  | Hard-exclude sources (e.g. `x,linkedin`) — _planned_                               | Source names                                                |
+| `SEARCH_MCP_VERIFY_FRESHNESS` | Enable default fact-checking for Polymarket odds, GitHub stars, etc. — _planned_   | `true` or `false`                                           |
+
+Variables marked _planned_ are reserved but **not yet wired into any tool** — setting them has no effect today.
 
 ### Setting Up GitHub Authentication
 

@@ -89,7 +89,7 @@ def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None
 http_client = httpx.Client(
     timeout=30.0,
     headers={"User-Agent": settings.user_agent},
-    follow_redirects=True,
+    follow_redirects=False,
     verify=True,
 )
 

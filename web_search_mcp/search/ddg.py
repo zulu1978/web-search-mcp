@@ -32,14 +32,37 @@ search_rate_limiter = RateLimiter(requests_per_minute=settings.rate_limit_search
 fetch_rate_limiter = RateLimiter(requests_per_minute=settings.rate_limit_fetch)
 
 
+_MAX_REDIRECTS = 5
+
+
+def _get_with_redirects(url: str, timeout: int) -> httpx.Response:
+    """GET *url*, validating every redirect target before following it.
+
+    The shared client does not auto-follow redirects, so each hop passes through
+    validate_url — closing the redirect-based SSRF vector. Raises ValueError if a
+    hop is blocked or too many redirects occur.
+    """
+    current = url
+    for _ in range(_MAX_REDIRECTS + 1):
+        validate_url(current)
+        response = http_client.get(current, timeout=timeout)
+        if not response.is_redirect:
+            return response
+        location = response.headers.get("location")
+        if not location:
+            return response
+        current = str(httpx.URL(current).join(location))
+    msg = f"Too many redirects (>{_MAX_REDIRECTS}) for {url!r}"
+    raise ValueError(msg)
+
+
 def _request_with_fallback(url: str, timeout: int = 30, max_chars: int = 15000) -> tuple[str, bool]:
     """Fetch a URL. Tries httpx once, falls back to Exa server-side render.
 
     Returns (content, used_exa_fallback). When used_exa_fallback is True, content is markdown.
     """
-    validate_url(url)
     try:
-        response = http_client.get(url, timeout=timeout)
+        response = _get_with_redirects(url, timeout=timeout)
         response.raise_for_status()
         return response.text, False
     except (httpx.HTTPStatusError, httpx.RequestError) as e:

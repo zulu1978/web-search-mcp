@@ -25,6 +25,7 @@ def _ok_response(text: str = HTML_CONTENT) -> httpx.Response:
     resp = MagicMock(spec=httpx.Response)
     resp.text = text
     resp.status_code = 200
+    resp.is_redirect = False
     resp.raise_for_status = MagicMock()
     return resp
 
@@ -33,12 +34,74 @@ def _error_response(status: int) -> httpx.Response:
     """Return a mock httpx.Response that raises on raise_for_status."""
     resp = MagicMock(spec=httpx.Response)
     resp.status_code = status
+    resp.is_redirect = False
     resp.raise_for_status.side_effect = httpx.HTTPStatusError(
         f"{status}",
         request=MagicMock(),
         response=resp,
     )
     return resp
+
+
+def _redirect_response(location: str, status: int = 302) -> httpx.Response:
+    """Return a mock httpx.Response that redirects to *location*."""
+    resp = MagicMock(spec=httpx.Response)
+    resp.status_code = status
+    resp.is_redirect = True
+    resp.headers = {"location": location}
+    return resp
+
+
+@pytest.fixture(autouse=True)
+def _offline_dns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep validate_url's DNS resolution offline: every host resolves to a public IP."""
+    monkeypatch.setattr(
+        "web_search_mcp._http.client._default_resolver",
+        lambda host: ["93.184.216.34"],
+    )
+
+
+# ===========================================================================
+# redirect handling (SSRF: every hop must be validated)
+# ===========================================================================
+
+
+@patch("web_search_mcp.search.ddg.http_client")
+def test_follows_public_redirect(mock_client: MagicMock) -> None:
+    """A redirect to a public URL is validated then followed."""
+    mock_client.get.side_effect = [
+        _redirect_response("https://example.com/real"),
+        _ok_response(HTML_CONTENT),
+    ]
+
+    content, used_exa = _request_with_fallback("https://example.com")
+
+    assert content == HTML_CONTENT
+    assert used_exa is False
+    assert mock_client.get.call_count == 2
+
+
+@patch("web_search_mcp.search.ddg.exa_fetch")
+@patch("web_search_mcp.search.ddg.http_client")
+def test_blocked_redirect_raises(mock_client: MagicMock, mock_exa: MagicMock) -> None:
+    """A redirect to a private/internal address is refused, not followed or Exa-fetched."""
+    mock_client.get.return_value = _redirect_response("http://169.254.169.254/latest")
+
+    with pytest.raises(ValueError, match="blocked address range"):
+        _request_with_fallback("https://example.com")
+
+    mock_exa.assert_not_called()
+
+
+@patch("web_search_mcp.search.ddg.http_client")
+def test_redirect_loop_raises(mock_client: MagicMock) -> None:
+    """Endless redirects hit the hop cap and raise."""
+    mock_client.get.side_effect = lambda url, timeout: _redirect_response(
+        "https://example.com/next"
+    )
+
+    with pytest.raises(ValueError, match="Too many redirects"):
+        _request_with_fallback("https://example.com")
 
 
 # ===========================================================================
@@ -352,6 +415,7 @@ def test_raw_content_none(
     """httpx returns None content -> error."""
     mock_response = MagicMock()
     mock_response.text = None
+    mock_response.is_redirect = False
     mock_client.get.return_value = mock_response
 
     result = fetch_page("https://example.com")

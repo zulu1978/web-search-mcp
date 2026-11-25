@@ -39,7 +39,6 @@ dev = [
     "pytest>=9.0.2",
     "pytest-cov>=7.0.0",
     "ruff>=0.14.13",
-    "types-requests>=2.32.0",
 ]
 [project.optional-dependencies]
 flashrank = ["flashrank>=0.2.0"]

@@ -9,23 +9,26 @@ from __future__ import annotations
 import logging
 from typing import Any, Literal
 
-import arxiv  # type: ignore[import-untyped]
-
 from .._models import ErrorResponse
 from .._utils import format_results_markdown
 
 logger = logging.getLogger(__name__)
 
-# Categories for sorting results
+# Categories for sorting results (type only, no arxiv import)
 SortCriterion = Literal["relevance", "submitted_date", "updated_date"]
 
-_CRITERION_MAP: dict[str, arxiv.SortCriterion] = {
-    "relevance": arxiv.SortCriterion.Relevance,
-    "submitted_date": arxiv.SortCriterion.SubmittedDate,
-    "updated_date": arxiv.SortCriterion.LastUpdatedDate,
-}
-
 MAX_RESULTS_CAP = 50
+
+
+def _get_criterion_map():
+    """Lazy-load arxiv and return the criterion map."""
+    import arxiv  # type: ignore[import-untyped]
+
+    return {
+        "relevance": arxiv.SortCriterion.Relevance,
+        "submitted_date": arxiv.SortCriterion.SubmittedDate,
+        "updated_date": arxiv.SortCriterion.LastUpdatedDate,
+    }
 
 
 def _search_arxiv(
@@ -47,6 +50,8 @@ def _search_arxiv(
         published date, and categories. Returns ErrorResponse on failure.
 
     """
+    import arxiv  # type: ignore[import-untyped]
+
     if not query.strip():
         return ErrorResponse(
             error="Query cannot be empty", details="Provide a non-empty search query."
@@ -58,7 +63,8 @@ def _search_arxiv(
         num_retries=3,
     )
 
-    sort_criterion = _CRITERION_MAP.get(sort_by, arxiv.SortCriterion.Relevance)
+    criterion_map = _get_criterion_map()
+    sort_criterion = criterion_map.get(sort_by, arxiv.SortCriterion.Relevance)
 
     try:
         search = arxiv.Search(

@@ -102,8 +102,6 @@ def test_parse_search_result_job_pattern() -> None:
     )
 
 
-
-
 def test_parse_linkedin_page_posts_content_preview_branch() -> None:
     url = "https://www.linkedin.com/posts/janedoe_abc123"
     content = (

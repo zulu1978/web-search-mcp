@@ -203,6 +203,7 @@ def _first_string(*values: Any) -> str:
             return value.strip()
     return ""
 
+
 def _extract_tweet_url(tweet: dict[str, Any], screen_name: str) -> str | None:
     """Extract or construct a tweet URL from available fields."""
     url = tweet.get("permanent_url") or tweet.get("url", "")

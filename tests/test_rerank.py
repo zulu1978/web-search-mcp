@@ -82,7 +82,10 @@ class TestRerankDocuments:
         result = rerank_documents("python async", docs)
         # "python async guide" was at index 1, should be first after sorting
         assert result[0]["index"] == 1
-        assert result[0]["document"] == "python async guide with detailed explanation and examples for developers"
+        assert (
+            result[0]["document"]
+            == "python async guide with detailed explanation and examples for developers"
+        )
 
     def test_length_penalty_short_document(self):
         """Very short documents should be penalized (min 0.5 multiplier)."""
@@ -115,7 +118,9 @@ class TestRerankDocuments:
 
     def test_malformed_inputs_none_in_documents(self):
         """None in documents list should be handled gracefully."""
-        result = rerank_documents("python", ["valid doc with explanation here", None, "another doc with explanation"])
+        result = rerank_documents(
+            "python", ["valid doc with explanation here", None, "another doc with explanation"]
+        )
         assert len(result) == 3
         # None entries get score 0.0
         none_result = next(r for r in result if r["document"] == "")
@@ -123,7 +128,9 @@ class TestRerankDocuments:
 
     def test_malformed_inputs_non_string_in_documents(self):
         """Non-string in documents list should be handled gracefully."""
-        result = rerank_documents("python", ["valid doc with explanation here", 123, "another doc with explanation"])
+        result = rerank_documents(
+            "python", ["valid doc with explanation here", 123, "another doc with explanation"]
+        )
         assert len(result) == 3
         # Non-string gets converted to string and scored
         num_result = next(r for r in result if r["document"] == "123")
@@ -144,7 +151,9 @@ class TestRerankDocuments:
         """Matching should be case insensitive."""
         long_doc = "PYTHON ASYNC GUIDE WITH DETAILED EXPLANATION AND EXAMPLES FOR DEVELOPERS"
         result_lower = rerank_documents("python async", [long_doc])
-        result_upper = rerank_documents("PYTHON ASYNC", ["python async guide with detailed explanation and examples"])
+        result_upper = rerank_documents(
+            "PYTHON ASYNC", ["python async guide with detailed explanation and examples"]
+        )
         # Both should score 1.0 (doc > 50 chars, no penalty)
         assert result_lower[0]["score"] == result_upper[0]["score"] == 1.0
 
@@ -181,6 +190,7 @@ class TestRerankDocuments:
         docs = ["doc1 with explanation and details", "doc2 with explanation and details"]
         result = rerank_documents("query", docs, top_n=10)
         assert len(result) == 2
+
     def test_near_duplicate_documents(self):
         """Near-duplicate documents should be deduplicated."""
         docs = [
@@ -247,8 +257,12 @@ class TestRerankDocuments:
         meta_no_eng = [{"engagement": 0}, {"engagement": 0}]
         meta_high_eng = [{"engagement": 0}, {"engagement": 10000}]
 
-        result_base = rerank_documents("async tutorial", docs, documents_meta=meta_no_eng, deduplicate=False)
-        result_boosted = rerank_documents("async tutorial", docs, documents_meta=meta_high_eng, deduplicate=False)
+        result_base = rerank_documents(
+            "async tutorial", docs, documents_meta=meta_no_eng, deduplicate=False
+        )
+        result_boosted = rerank_documents(
+            "async tutorial", docs, documents_meta=meta_high_eng, deduplicate=False
+        )
 
         # Both docs same text, but doc 1 should score higher with engagement
         assert result_boosted[0]["index"] == 1
@@ -281,9 +295,17 @@ class TestRerankDocuments:
         docs = ["python async guide", "rust async guide"]
         # All token weight, no neural
         result = rerank_documents(
-            "python async", docs,
+            "python async",
+            docs,
             backend="hybrid",
-            weights={"token": 1.0, "neural": 0.0, "engagement": 0.0, "freshness": 0.0, "authority": 0.0, "custom": 0.0},
+            weights={
+                "token": 1.0,
+                "neural": 0.0,
+                "engagement": 0.0,
+                "freshness": 0.0,
+                "authority": 0.0,
+                "custom": 0.0,
+            },
         )
         # python doc should score higher with pure token overlap
         assert result[0]["document"].startswith("python")

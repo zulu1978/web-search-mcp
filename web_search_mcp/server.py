@@ -8,47 +8,119 @@ Hacker News, Digg, Techmeme, and Polymarket search via the FastMCP framework.
 from __future__ import annotations
 
 import logging
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from fastmcp import FastMCP
 
+# Lazy imports - heavy dependencies loaded on first use
 from ._models import ErrorResponse, FetchOutputFormat, PageResponse, SearchRequest, SearchResponse
 from ._models.types import Depth, ResponseFormat
 from ._utils import format_error
-from .search.ddg import ddg_search, format_search_results_markdown
-from .search.ddg import fetch_page as _fetch_page
-from .search.exa import exa_search as _exa_search
-from .social.github import (
-    enrich_with_comments as _enrich_gh,
-)
-from .social.github import (
-    fetch_github_comments_impl as _fetch_gh_comments,
-)
-from .social.github import (
-    fetch_github_thread_impl as _fetch_gh_thread,
-)
-from .social.github import (
-    format_comments_markdown as _format_gh_comments,
-)
-from .social.github import (
-    format_github_markdown as _format_gh_markdown,
-)
-from .social.github import (
-    search_github as _search_gh,
-)
-from .social.hackernews import enrich_top_stories as _enrich_hn
-from .social.hackernews import format_hackernews_markdown as _format_hn_markdown
-from .social.hackernews import search_hackernews as _search_hn
-from .social.linkedin import linkedin_search_tool as _linkedin_search_tool
-from .social.x import format_x_markdown as _format_x_markdown
-from .social.x import search_x as _search_x
+
+# SortCriterion used in type hints - import at runtime for pydantic/fastmcp evaluation
+# This is now a lightweight import (tools.arxiv no longer imports arxiv at module level)
 from .tools.arxiv import SortCriterion
-from .tools.arxiv import arxiv_search_tool as _arxiv_search_tool
-from .tools.digg import digg_search_tool as _digg_search_tool
-from .tools.polymarket import polymarket_search_tool as _polymarket_search_tool
-from .tools.rerank import rerank_documents as _rerank_documents
-from .tools.techmeme import techmeme_search_tool as _techmeme_search_tool
-from .tools.wikipedia import wikipedia_search_tool as _wikipedia_search_tool
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
+_logger = logging.getLogger("web-search-mcp")
+_logger.addHandler(_handler)
+_logger.setLevel(logging.DEBUG)
+
+mcp = FastMCP("OmniSearch")
+
+
+# ─────────────────────────────────────────────────────────────
+# Lazy import helpers
+# ─────────────────────────────────────────────────────────────
+
+def _get_ddg_search():
+    from .search.ddg import ddg_search
+    return ddg_search
+
+def _get_fetch_page():
+    from .search.ddg import fetch_page
+    return fetch_page
+
+def _get_format_search_results_markdown():
+    from .search.ddg import format_search_results_markdown
+    return format_search_results_markdown
+
+def _get_exa_search():
+    from .search.exa import exa_search
+    return exa_search
+
+def _get_github_search():
+    from .social.github import search_github
+    return search_github
+
+def _get_enrich_gh():
+    from .social.github import enrich_with_comments
+    return enrich_with_comments
+
+def _get_fetch_gh_comments():
+    from .social.github import fetch_github_comments_impl
+    return fetch_github_comments_impl
+
+def _get_fetch_gh_thread():
+    from .social.github import fetch_github_thread_impl
+    return fetch_github_thread_impl
+
+def _get_format_gh_comments():
+    from .social.github import format_comments_markdown
+    return format_comments_markdown
+
+def _get_format_gh_markdown():
+    from .social.github import format_github_markdown
+    return format_github_markdown
+
+def _get_hn_search():
+    from .social.hackernews import search_hackernews
+    return search_hackernews
+
+def _get_enrich_hn():
+    from .social.hackernews import enrich_top_stories
+    return enrich_top_stories
+
+def _get_format_hn_markdown():
+    from .social.hackernews import format_hackernews_markdown
+    return format_hackernews_markdown
+
+def _get_linkedin_search_tool():
+    from .social.linkedin import linkedin_search_tool
+    return linkedin_search_tool
+
+def _get_x_search():
+    from .social.x import search_x
+    return search_x
+
+def _get_format_x_markdown():
+    from .social.x import format_x_markdown
+    return format_x_markdown
+
+def _get_arxiv_search_tool():
+    from .tools.arxiv import arxiv_search_tool
+    return arxiv_search_tool
+
+def _get_digg_search_tool():
+    from .tools.digg import digg_search_tool
+    return digg_search_tool
+
+def _get_polymarket_search_tool():
+    from .tools.polymarket import polymarket_search_tool
+    return polymarket_search_tool
+
+def _get_rerank_documents():
+    from .tools.rerank import rerank_documents
+    return rerank_documents
+
+def _get_techmeme_search_tool():
+    from .tools.techmeme import techmeme_search_tool
+    return techmeme_search_tool
+
+def _get_wikipedia_search_tool():
+    from .tools.wikipedia import wikipedia_search_tool
+    return wikipedia_search_tool
 
 _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
@@ -132,10 +204,10 @@ def search_web(
         )
 
         def _run_ddg() -> SearchResponse | ErrorResponse:
-            return ddg_search(req)
+            return _get_ddg_search()(req)
 
         def _run_exa() -> SearchResponse | ErrorResponse:
-            return _exa_search(
+            return _get_exa_search()(
                 query=query,
                 max_results=max_results,
                 search_type=search_type,
@@ -157,7 +229,7 @@ def search_web(
                 result = _run_exa()
 
         if response_format == "markdown":
-            return format_search_results_markdown(result)
+            return _get_format_search_results_markdown()(result)
         return result
     except Exception as e:
         _logger.exception("Search failed")
@@ -219,7 +291,7 @@ def fetch_page(
         - No readable text found: Returns error (e.g. image-only pages)
 
     """
-    return _fetch_page(
+    return _get_fetch_page()(
         url=url,
         output_format=output_format,
         include_metadata=include_metadata,
@@ -283,7 +355,7 @@ def search_linkedin(
         - Empty results: Broaden query or try different content_type
 
     """
-    return _linkedin_search_tool(
+    return _get_linkedin_search_tool()(
         query=query,
         max_results=max_results,
         content_type=content_type,
@@ -348,10 +420,10 @@ def search_hackernews(
         return format_error("Query cannot be empty")
 
     try:
-        items = _search_hn(query, depth=depth, from_date=from_date, to_date=to_date)[:max_results]
-        items = _enrich_hn(items, depth=depth)
+        items = _get_hn_search()(query, depth=depth, from_date=from_date, to_date=to_date)[:max_results]
+        items = _get_enrich_hn()(items, depth=depth)
         if response_format == "markdown":
-            return _format_hn_markdown(items, query)
+            return _get_format_hn_markdown()(items, query)
         return items
     except Exception as e:
         _logger.exception("Hacker News search failed")
@@ -377,7 +449,7 @@ def search_hackernews(
 def search_arxiv(
     query: str,
     max_results: int = 10,
-    sort_by: SortCriterion = "relevance",
+    sort_by: "SortCriterion" = "relevance",
 ) -> str | ErrorResponse:
     """Search arXiv for academic papers — free, no API key needed.
 
@@ -413,7 +485,7 @@ def search_arxiv(
         - arXiv API down: arXiv periodically has maintenance. Try again later.
 
     """
-    return _arxiv_search_tool(query=query, max_results=max_results, sort_by=sort_by)
+    return _get_arxiv_search_tool()(query=query, max_results=max_results, sort_by=sort_by)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -462,7 +534,7 @@ def search_wikipedia(
 
     """
     try:
-        return _wikipedia_search_tool(query, max_results=max_results)
+        return _get_wikipedia_search_tool()(query, max_results=max_results)
     except Exception as e:
         _logger.exception("Wikipedia search failed")
         return format_error(f"Wikipedia search failed: {e}")
@@ -528,10 +600,10 @@ def search_github(
         return format_error("Query cannot be empty")
 
     try:
-        items = _search_gh(query, depth=depth, token=token)[:max_results]
-        items = _enrich_gh(items, depth=depth, token=token)
+        items = _get_github_search()(query, depth=depth, token=token)[:max_results]
+        items = _get_enrich_gh()(items, depth=depth, token=token)
         if response_format == "markdown":
-            return _format_gh_markdown(items, query)
+            return _get_format_gh_markdown()(items, query)
         return items
     except Exception as e:
         _logger.exception("GitHub search failed")
@@ -589,9 +661,9 @@ def fetch_github_comments(
 
     """
     try:
-        comments = _fetch_gh_comments(url, max_comments=max_comments, token=token)
+        comments = _get_fetch_gh_comments()(url, max_comments=max_comments, token=token)
         if response_format == "markdown":
-            return _format_gh_comments(comments, url)
+            return _get_format_gh_comments()(comments, url)
         return comments
     except Exception as e:
         _logger.exception("fetch_github_comments failed")
@@ -633,7 +705,7 @@ def fetch_github_thread(url: str) -> str | ErrorResponse:
 
     """
     try:
-        return _fetch_gh_thread(url)
+        return _get_fetch_gh_thread()(url)
     except Exception as e:
         _logger.exception("fetch_github_thread failed")
         return format_error(f"Failed to fetch thread: {e}")
@@ -695,9 +767,9 @@ def search_x(
 
     """
     try:
-        items = _search_x(query=query, from_date=from_date, depth=depth)[:max_results]
+        items = _get_x_search()(query=query, from_date=from_date, depth=depth)[:max_results]
         if response_format == "markdown":
-            return _format_x_markdown(items, query)
+            return _get_format_x_markdown()(items, query)
         return cast("list[dict[str, Any]]", items)
     except Exception as e:
         _logger.exception("X search failed")
@@ -755,13 +827,17 @@ def search_digg(
         - Empty results: Try a broader query
 
     """
-    return _digg_search_tool(
-        query=query,
-        max_results=max_results,
-        time_range=time_range,
-        depth=depth,
-        response_format=response_format,
-    )
+    try:
+        return _get_digg_search_tool()(
+            query=query,
+            max_results=max_results,
+            time_range=time_range,
+            depth=depth,
+            response_format=response_format,
+        )
+    except Exception as e:
+        _logger.exception("Digg search failed")
+        return format_error(f"Digg search failed: {e}")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -815,13 +891,17 @@ def search_techmeme(
         - Empty results: Try a broader query
 
     """
-    return _techmeme_search_tool(
-        query=query,
-        max_results=max_results,
-        time_range=time_range,
-        depth=depth,
-        response_format=response_format,
-    )
+    try:
+        return _get_techmeme_search_tool()(
+            query=query,
+            max_results=max_results,
+            time_range=time_range,
+            depth=depth,
+            response_format=response_format,
+        )
+    except Exception as e:
+        _logger.exception("Techmeme search failed")
+        return format_error(f"Techmeme search failed: {e}")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -873,13 +953,17 @@ def search_polymarket(
         - Network error: Returns error with details
 
     """
-    return _polymarket_search_tool(
-        query=query,
-        max_results=max_results,
-        time_range=time_range,
-        depth=depth,
-        response_format=response_format,
-    )
+    try:
+        return _get_polymarket_search_tool()(
+            query=query,
+            max_results=max_results,
+            time_range=time_range,
+            depth=depth,
+            response_format=response_format,
+        )
+    except Exception as e:
+        _logger.exception("Polymarket search failed")
+        return format_error(f"Polymarket search failed: {e}")
 
 
 # ─────────────────────────────────────────────────────────────
@@ -930,7 +1014,7 @@ def rerank_results(
 
     """
     try:
-        return _rerank_documents(query=query, documents=documents, top_n=top_n)
+        return _get_rerank_documents()(query=query, documents=documents, top_n=top_n)
     except Exception as e:
         return format_error(f"Rerank failed: {e}")
 

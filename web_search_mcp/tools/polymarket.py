@@ -492,7 +492,6 @@ def polymarket_search_tool(
 
     from_date, to_date = time_range_to_date_window(time_range)
 
-
     result_cap = RESULT_CAP.get(depth, RESULT_CAP["default"])
     max_results = min(max_results, result_cap)
 

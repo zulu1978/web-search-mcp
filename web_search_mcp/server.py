@@ -8,7 +8,7 @@ Hacker News, Digg, Techmeme, and Polymarket search via the FastMCP framework.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import Any, Literal, cast
 
 from fastmcp import FastMCP
 
@@ -20,15 +20,6 @@ from ._utils import format_error
 # SortCriterion used in type hints - import at runtime for pydantic/fastmcp evaluation
 # This is now a lightweight import (tools.arxiv no longer imports arxiv at module level)
 from .tools.arxiv import SortCriterion
-
-_handler = logging.StreamHandler()
-_handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
-_logger = logging.getLogger("web-search-mcp")
-_logger.addHandler(_handler)
-_logger.setLevel(logging.DEBUG)
-
-mcp = FastMCP("OmniSearch")
-
 
 # ─────────────────────────────────────────────────────────────
 # Lazy import helpers
@@ -121,6 +112,7 @@ def _get_techmeme_search_tool():
 def _get_wikipedia_search_tool():
     from .tools.wikipedia import wikipedia_search_tool
     return wikipedia_search_tool
+
 
 _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
@@ -420,8 +412,10 @@ def search_hackernews(
         return format_error("Query cannot be empty")
 
     try:
-        items = _get_hn_search()(query, depth=depth, from_date=from_date, to_date=to_date)[:max_results]
-        items = _get_enrich_hn()(items, depth=depth)
+        hn_results = _get_hn_search()(
+            query, depth=depth, from_date=from_date, to_date=to_date
+        )[:max_results]
+        items = _get_enrich_hn()(hn_results, depth=depth)
         if response_format == "markdown":
             return _get_format_hn_markdown()(items, query)
         return items
@@ -449,7 +443,7 @@ def search_hackernews(
 def search_arxiv(
     query: str,
     max_results: int = 10,
-    sort_by: "SortCriterion" = "relevance",
+    sort_by: SortCriterion = "relevance",
 ) -> str | ErrorResponse:
     """Search arXiv for academic papers — free, no API key needed.
 

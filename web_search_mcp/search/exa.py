@@ -6,6 +6,7 @@ EXA_API_KEY is required for the SDK to function.
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -24,20 +25,23 @@ _exa_rate_limiter = RateLimiter(requests_per_minute=10)
 
 # Lazy SDK client
 _exa_client: Exa | None = None
+_exa_client_lock = threading.Lock()
 
 
 def _get_client() -> Exa:
     """Lazy-init the Exa SDK client. Raises RuntimeError if unavailable."""
     global _exa_client
     if _exa_client is None:
-        try:
-            from exa_py import Exa
+        with _exa_client_lock:
+            if _exa_client is None:
+                try:
+                    from exa_py import Exa
 
-            _exa_client = Exa(api_key=settings.exa_api_key)
-        except ImportError:
-            raise RuntimeError("exa_py SDK is not installed. Run: uv add exa-py") from None
-        except Exception as e:
-            raise RuntimeError(f"Failed to initialize Exa SDK: {e}") from e
+                    _exa_client = Exa(api_key=settings.exa_api_key)
+                except ImportError:
+                    raise RuntimeError("exa_py SDK is not installed. Run: uv add exa-py") from None
+                except Exception as e:
+                    raise RuntimeError(f"Failed to initialize Exa SDK: {e}") from e
     return _exa_client
 
 

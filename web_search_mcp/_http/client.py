@@ -11,12 +11,20 @@ import httpx
 
 from .._config import settings
 
+_CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+
 
 def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     """Return True if *addr* falls in a non-public/internal range."""
     if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
         addr = addr.ipv4_mapped
-    return addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved
+    return (
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or addr.is_reserved
+        or addr in _CGNAT_NETWORK
+    )
 
 
 def _default_resolver(host: str) -> list[str]:

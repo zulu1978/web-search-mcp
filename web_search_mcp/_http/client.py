@@ -12,6 +12,7 @@ import httpx
 from .._config import settings
 
 _CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
+_6TO4_RELAY_NETWORK = ipaddress.ip_network("192.88.99.0/24")
 
 
 def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -23,7 +24,9 @@ def _is_blocked_ip(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
         or addr.is_loopback
         or addr.is_link_local
         or addr.is_reserved
+        or addr.is_multicast
         or addr in _CGNAT_NETWORK
+        or addr in _6TO4_RELAY_NETWORK
     )
 
 
@@ -45,7 +48,8 @@ def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None
     - Unsupported schemes (non-http/https)
     - Literal IPs in non-public ranges: loopback (127/8, ::1), private (10/8,
       172.16/12, 192.168/16, fd00::/8), link-local (169.254/16, fe80::/10),
-      carrier-grade NAT (100.64.0.0/10), and reserved (240.0.0.0/4, ::2)
+      carrier-grade NAT (100.64.0.0/10), multicast (224.0.0.0/4),
+      6to4 relay (192.88.99.0/24), and reserved (240.0.0.0/4, ::2)
     - Hostnames that resolve to any of the above ranges. Resolution is
       fail-closed: a hostname that cannot be resolved is rejected.
 

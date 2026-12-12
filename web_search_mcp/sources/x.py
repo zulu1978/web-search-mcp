@@ -15,6 +15,7 @@ Derived from research-sources (MIT License) — https://github.com/SamuelZ12/res
 from __future__ import annotations
 
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -27,10 +28,25 @@ from . import base
 FX_API = "https://api.fxtwitter.com/2"
 TIMELINE_PAGE_MAX = 100  # FxTwitter's `count` limit for /profile/{handle}/statuses
 SCREEN_NAME = r"[A-Za-z0-9_]{1,15}"
-NOT_ACCOUNTS = frozenset({
-    "i", "home", "explore", "search", "settings", "notifications", "messages",
-    "hashtag", "intent", "share", "compose", "login", "signup", "tos", "privacy",
-})
+NOT_ACCOUNTS = frozenset(
+    {
+        "i",
+        "home",
+        "explore",
+        "search",
+        "settings",
+        "notifications",
+        "messages",
+        "hashtag",
+        "intent",
+        "share",
+        "compose",
+        "login",
+        "signup",
+        "tos",
+        "privacy",
+    }
+)
 POST_URL_RE = re.compile(
     r"(?<![\w-])(?i:(?:x|twitter)\.com)/(?:[^/?#]+/status(?:es)?|i/web/status)"
     r"/(?P<id>\d{2,20})(?=[/?#]|$)",
@@ -44,6 +60,30 @@ ACCOUNT_RE = re.compile(
 )
 
 _limiter = RateLimiter(requests_per_minute=30)
+
+FX_TRIES = 3  # FxTwitter intermittently 404s valid posts (mirrors rsrc FX_TRIES)
+
+
+def _fx_json(url: str) -> Any:
+    """FxTwitter GET with up to FX_TRIES attempts.
+
+    FxTwitter intermittently answers HTTP 404 for a valid post (documented in
+    research-sources: ``FX_TRIES = 3``). Retry ``not_found``/``upstream_error``
+    (transient) but fail fast on rate_limited/blocked/usage. Mirrors rsrc's rule:
+    \"404 is retried like a 5xx ... a lasting 404 is an outage, not an empty result.\"
+    """
+    last: base.SourceError | None = None
+    for attempt in range(FX_TRIES):
+        try:
+            return base.fetch_json(url, limiter=_limiter)
+        except base.SourceError as exc:
+            last = exc
+            if exc.code not in ("not_found", "upstream_error"):
+                raise  # rate_limited / blocked / usage fail fast
+            if attempt < FX_TRIES - 1:
+                time.sleep(0.25)
+    assert last is not None
+    raise last
 
 
 def parse_id(arg: str) -> str | None:
@@ -138,8 +178,10 @@ def _own_thread(items: list[dict[str, Any]], post_id: str) -> list[dict[str, Any
     author = author.casefold() if isinstance(author, str) else ""
     if not author:
         return items
-    start = max((i + 1 for i, item in enumerate(items)
-                 if (item.get("author") or "").casefold() != author), default=0)
+    start = max(
+        (i + 1 for i, item in enumerate(items) if (item.get("author") or "").casefold() != author),
+        default=0,
+    )
     return items[start:]
 
 
@@ -147,7 +189,7 @@ def read_x_thread(url: str, max_items: int = 30) -> SearchResponse | ErrorRespon
     """Read the thread containing the x.com post at ``url`` (the author's own posts)."""
     try:
         post_id = _status_post_id(url)
-        data = base.fetch_json(f"{FX_API}/thread/{post_id}", limiter=_limiter)
+        data = _fx_json(f"{FX_API}/thread/{post_id}")
         _check_code(data, "thread")
         statuses = data.get("thread")
         if not isinstance(statuses, list):
@@ -164,7 +206,7 @@ def read_x_replies(url: str, max_items: int = 30) -> SearchResponse | ErrorRespo
     """Read replies to the x.com post at ``url``, in FxTwitter's conversation order."""
     try:
         post_id = _status_post_id(url)
-        data = base.fetch_json(f"{FX_API}/conversation/{post_id}", limiter=_limiter)
+        data = _fx_json(f"{FX_API}/conversation/{post_id}")
         _check_code(data, "conversation")
         replies = data.get("replies")
         if not isinstance(replies, list):
@@ -205,7 +247,7 @@ def read_x_timeline(handle: str, max_items: int = 30) -> SearchResponse | ErrorR
             validate_url(handle)
         params = {"count": min(max_items, TIMELINE_PAGE_MAX)}
         url = f"{FX_API}/profile/{quote(name, safe='')}/statuses?{urlencode(params)}"
-        data = base.fetch_json(url, limiter=_limiter)
+        data = _fx_json(url)
         _check_code(data, "timeline")
         results = data.get("results")
         if not isinstance(results, list):

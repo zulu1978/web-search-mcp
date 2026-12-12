@@ -290,10 +290,7 @@ def search_appstore(
     for app in apps[: min(max_results, cap)]:
         rating = app["engagement"]["rating"]
         ratings = app["engagement"]["ratings"]
-        head = (
-            f"App id {app['id']} · by {app['author']} · "
-            f"rated {rating}/5 by {ratings:,} users"
-        )
+        head = f"App id {app['id']} · by {app['author']} · rated {rating}/5 by {ratings:,} users"
         items.append({**app, "text": head})
     return base.items_response(items, name.strip())
 

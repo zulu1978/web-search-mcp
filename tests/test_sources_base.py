@@ -122,8 +122,15 @@ def test_to_error_response_falls_back_to_upstream_error():
 
 
 def test_item_to_result_maps_fields():
-    item = {"id": "1", "url": "https://x.com/a/status/1", "title": None,
-            "author": "alice", "text": "hello", "source": "x", "published_at": "2026-01-01T00:00:00Z"}
+    item = {
+        "id": "1",
+        "url": "https://x.com/a/status/1",
+        "title": None,
+        "author": "alice",
+        "text": "hello",
+        "source": "x",
+        "published_at": "2026-01-01T00:00:00Z",
+    }
     result = base.item_to_result(item)
     assert result.title == "alice"
     assert result.url == "https://x.com/a/status/1"

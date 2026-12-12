@@ -55,7 +55,9 @@ def test_new_tools_have_read_only_annotations():
         start = src.index(f"def {name}(")
         block = src[max(0, start - 400) : start]
         assert "readOnlyHint" in block and "True" in block, f"{name} lacks readOnlyHint True"
-        assert "destructiveHint" in block and "False" in block, f"{name} lacks destructiveHint False"
+        assert "destructiveHint" in block and "False" in block, (
+            f"{name} lacks destructiveHint False"
+        )
 
 
 def test_new_tools_use_read_prefix():

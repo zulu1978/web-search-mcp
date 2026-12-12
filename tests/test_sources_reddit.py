@@ -18,10 +18,7 @@ from web_search_mcp.sources import base, reddit
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 POST_ID = "1641krf"
-THREAD_URL = (
-    f"https://www.reddit.com/r/ModSupport/comments/{POST_ID}/"
-    "example_post_title/"
-)
+THREAD_URL = f"https://www.reddit.com/r/ModSupport/comments/{POST_ID}/example_post_title/"
 
 API = "https://arctic-shift.photon-reddit.com/api"
 

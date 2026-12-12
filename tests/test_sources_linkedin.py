@@ -18,10 +18,10 @@ from web_search_mcp.sources import base, linkedin
 FIX = Path(__file__).parent / "fixtures"
 
 POST_URL = "https://www.linkedin.com/posts/pika-labs_pika-blog-activity-7204256477832753153-1shK"
-FORUM_URL = "https://www.linkedin.com/posts/author-1_inexact-title-activity-7508928597705904128-zzzz/"
-SCRIPT_ACTIVITY_URL = (
-    "https://www.linkedin.com/posts/pika-raises-80m-so-anyone-can-make-video-activity-7204256477832753153-doEs"
+FORUM_URL = (
+    "https://www.linkedin.com/posts/author-1_inexact-title-activity-7508928597705904128-zzzz/"
 )
+SCRIPT_ACTIVITY_URL = "https://www.linkedin.com/posts/pika-raises-80m-so-anyone-can-make-video-activity-7204256477832753153-doEs"
 SCRIPT_SHARE_URL = "https://www.linkedin.com/feed/update/urn:li:share:7204256477245489152/"
 VIDEO_ALIAS_URL = (
     "https://ca.linkedin.com/posts/our-recent-segment-on-cnbc-covers-all-things-ugcPost-7442323735535202304-YPvZ/"
@@ -34,7 +34,9 @@ def _html(name: str) -> str:
     return (FIX / name).read_text(encoding="utf-8")
 
 
-def _install(monkeypatch, body: str = "", exc: Exception | None = None, *, patch_validate: bool = True):
+def _install(
+    monkeypatch, body: str = "", exc: Exception | None = None, *, patch_validate: bool = True
+):
     """Stub ``base.fetch_text`` (records the requested URL) and, by default, ``validate_url``."""
     calls: list[str] = []
 
@@ -59,7 +61,10 @@ def test_read_post_parses_public_post(monkeypatch):
     assert isinstance(result, PageResponse)
     assert len(calls) == 1  # one request, no cookies
     assert calls[0] == "https://www.linkedin.com/feed/update/urn:li:activity:7204256477832753153/"
-    assert result.url == "https://www.linkedin.com/posts/pika-labs_pika-blog-activity-7204256477832753153-1shK/"
+    assert (
+        result.url
+        == "https://www.linkedin.com/posts/pika-labs_pika-blog-activity-7204256477832753153-1shK/"
+    )
     assert result.metadata["author"] == "Pika"
     assert result.metadata["kind"] == "post"
     assert result.metadata["post_type"] == "SocialMediaPosting"
@@ -133,7 +138,10 @@ def test_read_post_wrong_post_returns_url_mismatch(monkeypatch):
 
 
 def test_read_post_unreadable_page_returns_error(monkeypatch):
-    _install(monkeypatch, "<meta name=\"pageKey\" content=\"d_public_post\"><p>layout this reader does not know</p>")
+    _install(
+        monkeypatch,
+        '<meta name="pageKey" content="d_public_post"><p>layout this reader does not know</p>',
+    )
     result = linkedin.read_linkedin_post(POST_URL)
     assert isinstance(result, ErrorResponse)
     assert result.error == "upstream_error"

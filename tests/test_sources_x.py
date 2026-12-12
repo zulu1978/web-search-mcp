@@ -67,7 +67,10 @@ def _block_all_urls(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_parse_id_accepts_status_url() -> None:
-    assert xmod.parse_id("https://x.com/spermracing/status/1917421753820930420") == "1917421753820930420"
+    assert (
+        xmod.parse_id("https://x.com/spermracing/status/1917421753820930420")
+        == "1917421753820930420"
+    )
 
 
 def test_parse_id_accepts_web_status_url() -> None:
@@ -97,7 +100,13 @@ def test_status_item_maps_canonical_fields() -> None:
     assert item["author"] == "bkdgiffug"
     assert item["text"].startswith("AI 一开新对话就失忆")
     assert item["published_at"] == "2026-11-04T00:06:00Z"
-    assert item["engagement"] == {"likes": 9, "reposts": 3, "replies": 14, "quotes": 0, "views": 1140}
+    assert item["engagement"] == {
+        "likes": 9,
+        "reposts": 3,
+        "replies": 14,
+        "quotes": 0,
+        "views": 1140,
+    }
     assert item["source"] == "fxtwitter"
 
 
@@ -108,7 +117,13 @@ def test_status_item_tolerates_missing_fields() -> None:
     assert item["author"] is None
     assert item["text"] is None
     assert item["published_at"] is None
-    assert item["engagement"] == {"likes": None, "reposts": None, "replies": None, "quotes": None, "views": None}
+    assert item["engagement"] == {
+        "likes": None,
+        "reposts": None,
+        "replies": None,
+        "quotes": None,
+        "views": None,
+    }
 
 
 # ── read_x_thread ─────────────────────────────────────────────────────────
@@ -266,3 +281,33 @@ def test_read_x_timeline_fetch_network_error(monkeypatch: pytest.MonkeyPatch) ->
     resp = xmod.read_x_timeline("mitchellh")
     assert isinstance(resp, ErrorResponse)
     assert resp.error == "network_error"
+
+
+def test_read_x_timeline_retries_transient_404(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FxTwitter intermittently 404s valid requests; the read retries, then succeeds."""
+    _allow_public_urls(monkeypatch)
+    payload = _load("x_fx_timeline.json")
+    calls = {"n": 0}
+
+    class _Flaky:
+        def __call__(self, url: str, *, limiter=None, timeout: float = 15.0) -> object:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise base.SourceError("not_found", "source answered HTTP 404")
+            return payload
+
+    monkeypatch.setattr(base, "fetch_json", _Flaky())
+    resp = xmod.read_x_timeline("mitchellh")
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 4
+    assert calls["n"] == 2  # 404 retried once, then success
+
+
+def test_read_x_timeline_permanent_404_reports_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A lasting 404 (all FX_TRIES exhausted) is still reported honestly as not_found."""
+    _allow_public_urls(monkeypatch)
+    stub = _stub_error(monkeypatch, "not_found", "source answered HTTP 404")
+    resp = xmod.read_x_timeline("ghost")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "not_found"
+    assert len(stub.urls) == xmod.FX_TRIES  # retried FX_TRIES times, then gave up

@@ -1,0 +1,51 @@
+# Third-Party Licenses
+
+This project includes code adapted from third-party sources. Their original
+licenses and copyright notices are reproduced below. Inclusion of these works
+does not imply their endorsement of this project.
+
+---
+
+## research-sources (`rsrc`)
+
+- **Project:** https://github.com/SamuelZ12/research-sources
+- **Adapted from:** version 0.3.3, commit `d0b03f77c9c8cf14326523411c938f0d426c144e`
+- **Modules in this project derived from it:**
+  - `web_search_mcp/sources/base.py` — error taxonomy and HTTP-status semantics (from `src/rsrc/http.py`)
+  - `web_search_mcp/sources/hackernews.py` — HN thread parsing (from `src/rsrc/channels/hn.py`)
+  - `web_search_mcp/sources/reddit.py` — Reddit thread parsing (from `src/rsrc/channels/reddit_archive.py`)
+  - `web_search_mcp/sources/linkedin.py` — LinkedIn post/profile parsing (from `src/rsrc/channels/linkedin.py`)
+  - `web_search_mcp/sources/x.py` — X thread/replies/timeline parsing (from `src/rsrc/channels/x/fx.py`, `x/record.py`)
+  - `web_search_mcp/sources/appstore.py` — App Store search/review parsing (from `src/rsrc/channels/appstore.py`)
+
+  The I/O layer (`web_search_mcp/sources/base.py`) routes through this
+  project's own `_http/client.py` and `_utils/rate_limiter.py` instead of the
+  original CLI HTTP client; the return types are this project's Pydantic
+  response models rather than the original CLI envelope. Each file carrying
+  adapted code bears a provenance header pointing back to its source.
+
+- **License:** MIT License
+
+```
+MIT License
+
+Copyright (c) 2026 Samuel Zhang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

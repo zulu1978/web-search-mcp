@@ -59,6 +59,13 @@ web_search_mcp/
 │   │   ├── __init__.py    # LinkedIn search tool registration
 │   │   └── client.py      # DDG search + Jina Reader enrichment
 │   └── x.py           # X/Twitter search via Xquik API or vendored Bird CLI
+├── sources/           # Companion read tools (search → deep-read), adapted from research-sources (MIT)
+│   ├── base.py        # Shared rate-limited fetch_json + error taxonomy
+│   ├── hackernews.py  # read_hackernews_thread: story + comments via Algolia HN API
+│   ├── reddit.py      # read_reddit: post + comments via Arctic Shift archive
+│   ├── linkedin.py    # read_linkedin_post / read_linkedin_profile (public, no cookies)
+│   ├── x.py           # read_x_thread / read_x_replies / read_x_timeline via FxTwitter
+│   └── appstore.py    # search_appstore / read_appstore via iTunes search API
 ├── tools/             # Specialized reference utilities
 │   ├── arxiv.py       # arXiv paper search
 │   ├── wikipedia.py   # Wikipedia MediaWiki API
@@ -88,7 +95,7 @@ web_search_mcp/
 
 When adding a new tool:
 
-1. Define the logic in the appropriate module (`search/`, `social/`, or `tools/`).
+1. Define the logic in the appropriate module (`search/`, `social/`, `tools/`, or `sources/`).
 2. Define necessary request/response models in `_models/`.
 3. Register the tool in `server.py` using the `@mcp.tool` decorator, ensuring a clear docstring is provided as it serves as the tool's description for the LLM.
 

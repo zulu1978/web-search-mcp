@@ -11,7 +11,7 @@ A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP** t
 
 ## 🚀 Features
 
-The server provides 14 tools categorized by their primary use case:
+The server provides 23 tools categorized by their primary use case:
 
 ### 🌐 General Web Search & Retrieval
 
@@ -33,6 +33,22 @@ The server provides 14 tools categorized by their primary use case:
 | `search_digg`           | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.                | AI trends, curated high-signal discourse               |
 | `search_techmeme`       | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                            | Tech industry news, major announcements                |
 | `search_polymarket`     | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                            | Forecasting, sentiment, real-money odds on events      |
+
+### 🔎 Deep-Read Tools (search → read)
+
+Companion read tools that go deeper than a search: search finds candidates, then a read tool fetches the full thread / post / profile / listing. Adapted from [research-sources](https://github.com/SamuelZ12/research-sources) (MIT) — see `THIRD_PARTY_LICENSES.md`. All read-only, no API keys needed.
+
+| Tool                    | Description                                                                                              | Best For                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `read_hackernews_thread`| A story (or poll/comment) and the comments below it via the Algolia HN API (no key). Depth caps comments. | Reading the full discussion on a known item  |
+| `read_reddit`           | A Reddit thread (post + comments) from the public Arctic Shift archive — no request goes to reddit.com.  | Reading a thread without scraping reddit.com |
+| `read_linkedin_post`    | A public LinkedIn post: author, text, comments. One request, no cookies.                                 | Reading a specific public post               |
+| `read_linkedin_profile` | A public LinkedIn profile: name, company, location, followers. One request, no cookies.                  | Company/person research                      |
+| `read_x_thread`         | An X self-thread via FxTwitter (no login).                                                                | Reading a thread's posts                     |
+| `read_x_replies`        | The replies to an X post via FxTwitter (no login).                                                        | Reading the replies to a post                |
+| `read_x_timeline`       | An account's recent posts via FxTwitter (no login).                                                       | Reading an account's recent activity         |
+| `search_appstore`       | Search the Apple App Store (iTunes search API).                                                           | Finding apps by name                         |
+| `read_appstore`         | An App Store listing + customer reviews (public feeds).                                                   | App details and reviews                      |
 
 ### 🎓 Academic & Reference
 

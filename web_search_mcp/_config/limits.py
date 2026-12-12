@@ -8,6 +8,12 @@ DEPTH_LIMITS: dict[str, dict[str, int]] = {
     "digg": {"quick": 8, "default": 20, "deep": 40},
     "techmeme": {"quick": 8, "default": 16, "deep": 30},
     "polymarket": {"quick": 1, "default": 3, "deep": 4},
+    # Companion read tools (deep-read after search)
+    "hn_read": {"quick": 10, "default": 50, "deep": 200},
+    "arctic_shift": {"quick": 10, "default": 50, "deep": 200},
+    "linkedin_read": {"quick": 10, "default": 25, "deep": 50},
+    "fxtwitter_read": {"quick": 12, "default": 30, "deep": 60},
+    "appstore": {"quick": 5, "default": 15, "deep": 30},
 }
 
 ENRICH_LIMITS: dict[str, dict[str, int]] = {

@@ -12,6 +12,8 @@ from typing import Any, Literal, cast
 
 from fastmcp import FastMCP
 
+from ._config.limits import DEPTH_LIMITS
+
 # Lazy imports - heavy dependencies loaded on first use
 from ._models import ErrorResponse, FetchOutputFormat, PageResponse, SearchRequest, SearchResponse
 from ._models.types import Depth, ResponseFormat
@@ -25,93 +27,193 @@ from .tools.arxiv import SortCriterion
 # Lazy import helpers
 # ─────────────────────────────────────────────────────────────
 
+
 def _get_ddg_search():
     from .search.ddg import ddg_search
+
     return ddg_search
+
 
 def _get_fetch_page():
     from .search.ddg import fetch_page
+
     return fetch_page
+
 
 def _get_format_search_results_markdown():
     from .search.ddg import format_search_results_markdown
+
     return format_search_results_markdown
+
 
 def _get_exa_search():
     from .search.exa import exa_search
+
     return exa_search
+
 
 def _get_github_search():
     from .social.github import search_github
+
     return search_github
+
 
 def _get_enrich_gh():
     from .social.github import enrich_with_comments
+
     return enrich_with_comments
+
 
 def _get_fetch_gh_comments():
     from .social.github import fetch_github_comments_impl
+
     return fetch_github_comments_impl
+
 
 def _get_fetch_gh_thread():
     from .social.github import fetch_github_thread_impl
+
     return fetch_github_thread_impl
+
 
 def _get_format_gh_comments():
     from .social.github import format_comments_markdown
+
     return format_comments_markdown
+
 
 def _get_format_gh_markdown():
     from .social.github import format_github_markdown
+
     return format_github_markdown
+
 
 def _get_hn_search():
     from .social.hackernews import search_hackernews
+
     return search_hackernews
+
 
 def _get_enrich_hn():
     from .social.hackernews import enrich_top_stories
+
     return enrich_top_stories
+
 
 def _get_format_hn_markdown():
     from .social.hackernews import format_hackernews_markdown
+
     return format_hackernews_markdown
+
 
 def _get_linkedin_search_tool():
     from .social.linkedin import linkedin_search_tool
+
     return linkedin_search_tool
+
 
 def _get_x_search():
     from .social.x import search_x
+
     return search_x
+
 
 def _get_format_x_markdown():
     from .social.x import format_x_markdown
+
     return format_x_markdown
+
 
 def _get_arxiv_search_tool():
     from .tools.arxiv import arxiv_search_tool
+
     return arxiv_search_tool
+
 
 def _get_digg_search_tool():
     from .tools.digg import digg_search_tool
+
     return digg_search_tool
+
 
 def _get_polymarket_search_tool():
     from .tools.polymarket import polymarket_search_tool
+
     return polymarket_search_tool
+
 
 def _get_rerank_documents():
     from .tools.rerank import rerank_documents
+
     return rerank_documents
+
 
 def _get_techmeme_search_tool():
     from .tools.techmeme import techmeme_search_tool
+
     return techmeme_search_tool
+
 
 def _get_wikipedia_search_tool():
     from .tools.wikipedia import wikipedia_search_tool
+
     return wikipedia_search_tool
+
+
+# Companion read sources — lazy imports (the server stays importable even while
+# a source module is being added; the import resolves at call time).
+def _get_read_hackernews_thread():
+    from .sources.hackernews import read_hackernews_thread
+
+    return read_hackernews_thread
+
+
+def _get_read_reddit():
+    from .sources.reddit import read_reddit
+
+    return read_reddit
+
+
+def _get_read_linkedin_post():
+    from .sources.linkedin import read_linkedin_post
+
+    return read_linkedin_post
+
+
+def _get_read_linkedin_profile():
+    from .sources.linkedin import read_linkedin_profile
+
+    return read_linkedin_profile
+
+
+def _get_read_x_thread():
+    from .sources.x import read_x_thread
+
+    return read_x_thread
+
+
+def _get_read_x_replies():
+    from .sources.x import read_x_replies
+
+    return read_x_replies
+
+
+def _get_read_x_timeline():
+    from .sources.x import read_x_timeline
+
+    return read_x_timeline
+
+
+def _get_search_appstore():
+    from .sources.appstore import search_appstore
+
+    return search_appstore
+
+
+def _get_read_appstore():
+    from .sources.appstore import read_appstore
+
+    return read_appstore
 
 
 _handler = logging.StreamHandler()
@@ -412,9 +514,9 @@ def search_hackernews(
         return format_error("Query cannot be empty")
 
     try:
-        hn_results = _get_hn_search()(
-            query, depth=depth, from_date=from_date, to_date=to_date
-        )[:max_results]
+        hn_results = _get_hn_search()(query, depth=depth, from_date=from_date, to_date=to_date)[
+            :max_results
+        ]
         items = _get_enrich_hn()(hn_results, depth=depth)
         if response_format == "markdown":
             return _get_format_hn_markdown()(items, query)
@@ -1011,6 +1113,271 @@ def rerank_results(
         return _get_rerank_documents()(query=query, documents=documents, top_n=top_n)
     except Exception as e:
         return format_error(f"Rerank failed: {e}")
+
+
+# ---------------------------------------------------------------------------
+# Companion READ tools (deep research after search) — sources/*
+# All read-only; return typed models or ErrorResponse (honest errors, never fabricated data).
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="read_hackernews_thread",
+    annotations={
+        "title": "Read HN thread",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_hackernews_thread(item: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read a Hacker News thread: the story plus its comments (up to the depth cap), via Algolia.
+
+    Args:
+        item: A news.ycombinator.com item URL or a numeric ID.
+        depth: How many comments to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse (story first, then comments), or an ErrorResponse.
+    """
+    try:
+        return _get_read_hackernews_thread()(item=item, max_comments=DEPTH_LIMITS["hn_read"][depth])
+    except Exception as e:
+        _logger.exception("read_hackernews_thread failed")
+        return format_error("read_hackernews_thread failed", str(e))
+
+
+@mcp.tool(
+    name="read_reddit",
+    annotations={
+        "title": "Read Reddit thread",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_reddit(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read a Reddit thread from the public Arctic Shift archive (no request goes to reddit.com).
+
+    Args:
+        url: A reddit.com post URL.
+        depth: How many comments to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse (post first, then comments), or an ErrorResponse.
+    """
+    try:
+        return _get_read_reddit()(url=url, max_items=DEPTH_LIMITS["arctic_shift"][depth])
+    except Exception as e:
+        _logger.exception("read_reddit failed")
+        return format_error("read_reddit failed", str(e))
+
+
+@mcp.tool(
+    name="read_linkedin_post",
+    annotations={
+        "title": "Read LinkedIn post",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_linkedin_post(url: str) -> PageResponse | ErrorResponse:
+    """Read a public LinkedIn post: its author, text, and comments. One HTTPS request, no cookies.
+
+    Args:
+        url: The public LinkedIn post URL.
+
+    Returns:
+        A PageResponse with the post content/metadata, or an ErrorResponse
+        (a login wall is an error).
+    """
+    try:
+        return _get_read_linkedin_post()(url=url)
+    except Exception as e:
+        _logger.exception("read_linkedin_post failed")
+        return format_error("read_linkedin_post failed", str(e))
+
+
+@mcp.tool(
+    name="read_linkedin_profile",
+    annotations={
+        "title": "Read LinkedIn profile",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_linkedin_profile(url: str) -> PageResponse | ErrorResponse:
+    """Read a public LinkedIn profile: name, company, location, followers. One request, no cookies.
+
+    Args:
+        url: The public LinkedIn profile URL.
+
+    Returns:
+        A PageResponse with the profile content/metadata, or an ErrorResponse
+        (a login wall is an error).
+    """
+    try:
+        return _get_read_linkedin_profile()(url=url)
+    except Exception as e:
+        _logger.exception("read_linkedin_profile failed")
+        return format_error("read_linkedin_profile failed", str(e))
+
+
+@mcp.tool(
+    name="read_x_thread",
+    annotations={
+        "title": "Read X thread",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_thread(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read an X (Twitter) self-thread via FxTwitter (no login).
+
+    Args:
+        url: An x.com (twitter.com) status URL.
+        depth: How many posts to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse with the thread's posts, or an ErrorResponse.
+    """
+    try:
+        return _get_read_x_thread()(url=url, max_items=DEPTH_LIMITS["fxtwitter_read"][depth])
+    except Exception as e:
+        _logger.exception("read_x_thread failed")
+        return format_error("read_x_thread failed", str(e))
+
+
+@mcp.tool(
+    name="read_x_replies",
+    annotations={
+        "title": "Read X replies",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_replies(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read the replies to an X post via FxTwitter (no login).
+
+    Args:
+        url: An x.com (twitter.com) status URL.
+        depth: How many replies to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse with the replies, or an ErrorResponse.
+    """
+    try:
+        return _get_read_x_replies()(url=url, max_items=DEPTH_LIMITS["fxtwitter_read"][depth])
+    except Exception as e:
+        _logger.exception("read_x_replies failed")
+        return format_error("read_x_replies failed", str(e))
+
+
+@mcp.tool(
+    name="read_x_timeline",
+    annotations={
+        "title": "Read X timeline",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_timeline(handle: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read an X account's recent posts via FxTwitter (no login).
+
+    Args:
+        handle: An x.com handle (@name, name, or a full profile URL).
+        depth: How many posts to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse with the account's recent posts, or an ErrorResponse.
+    """
+    try:
+        return _get_read_x_timeline()(
+            handle=handle, max_items=DEPTH_LIMITS["fxtwitter_read"][depth]
+        )
+    except Exception as e:
+        _logger.exception("read_x_timeline failed")
+        return format_error("read_x_timeline failed", str(e))
+
+
+@mcp.tool(
+    name="search_appstore",
+    annotations={
+        "title": "Search App Store",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def search_appstore(
+    name: str, country: str = "us", depth: Depth = "default"
+) -> SearchResponse | ErrorResponse:
+    """Search the Apple App Store for apps (Apple's public iTunes search API).
+
+    Args:
+        name: The app name or search term.
+        country: Two-letter country code (default "us").
+        depth: How many apps to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse with the matching apps (title, id, url, rating), or an ErrorResponse.
+    """
+    try:
+        return _get_search_appstore()(
+            name=name, country=country, max_results=DEPTH_LIMITS["appstore"][depth]
+        )
+    except Exception as e:
+        _logger.exception("search_appstore failed")
+        return format_error("search_appstore failed", str(e))
+
+
+@mcp.tool(
+    name="read_appstore",
+    annotations={
+        "title": "Read App Store app",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_appstore(
+    url_or_id: str, country: str = "us", sort: str = "recent", depth: Depth = "default"
+) -> SearchResponse | ErrorResponse:
+    """Read an App Store listing (details and customer reviews) via Apple's public feeds.
+
+    Args:
+        url_or_id: A numeric app ID or an apps.apple.com URL.
+        country: Two-letter country code (default "us").
+        sort: Review sort order ("recent" or "helpful").
+        depth: How many reviews to return (quick/default/deep).
+
+    Returns:
+        A SearchResponse with the listing and reviews, or an ErrorResponse.
+    """
+    try:
+        return _get_read_appstore()(
+            url_or_id=url_or_id,
+            country=country,
+            sort=sort,
+            max_reviews=DEPTH_LIMITS["appstore"][depth],
+        )
+    except Exception as e:
+        _logger.exception("read_appstore failed")
+        return format_error("read_appstore failed", str(e))
 
 
 def main() -> None:

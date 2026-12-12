@@ -1,0 +1,224 @@
+"""FxTwitter companion read tools: threads, replies and timelines without login.
+
+Adapts the pure parsing of research-sources' FxTwitter reader onto the
+shared rate-limited I/O in ``.base``. FxTwitter (``https://api.fxtwitter.com``)
+is a public service: no session or credential is needed, so every request
+goes through ``base.fetch_json`` with the shared rate limiter.
+
+Every function returns a typed model — ``SearchResponse`` on success,
+``ErrorResponse`` on an invalid argument (``error == "usage"``) or an
+upstream refusal (never fabricated data).
+
+Derived from research-sources (MIT License) — https://github.com/SamuelZ12/research-sources
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import quote, urlencode
+
+from .._http.client import validate_url
+from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.rate_limiter import RateLimiter
+from . import base
+
+FX_API = "https://api.fxtwitter.com/2"
+TIMELINE_PAGE_MAX = 100  # FxTwitter's `count` limit for /profile/{handle}/statuses
+SCREEN_NAME = r"[A-Za-z0-9_]{1,15}"
+NOT_ACCOUNTS = frozenset({
+    "i", "home", "explore", "search", "settings", "notifications", "messages",
+    "hashtag", "intent", "share", "compose", "login", "signup", "tos", "privacy",
+})
+POST_URL_RE = re.compile(
+    r"(?<![\w-])(?i:(?:x|twitter)\.com)/(?:[^/?#]+/status(?:es)?|i/web/status)"
+    r"/(?P<id>\d{2,20})(?=[/?#]|$)",
+    re.ASCII,
+)
+BARE_ID_RE = re.compile(r"^\d{2,20}$", re.ASCII)
+ACCOUNT_RE = re.compile(
+    rf"^(?:(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com/)?@?({SCREEN_NAME})"
+    r"(?:/(?:with_replies|media|highlights|articles|about))?/?(?:[?#].*)?$",
+    re.IGNORECASE,
+)
+
+_limiter = RateLimiter(requests_per_minute=30)
+
+
+def parse_id(arg: str) -> str | None:
+    """The post ID in an x.com status URL (or a bare ID), else ``None``."""
+    match = POST_URL_RE.search(arg)
+    if match:
+        return match.group("id")
+    return arg if BARE_ID_RE.match(arg) else None
+
+
+def parse_handle(arg: str) -> str | None:
+    """The handle (without ``@``) in ``handle``, ``@handle`` or an account URL."""
+    match = ACCOUNT_RE.match(arg.strip())
+    if not match or match.group(1).lower() in NOT_ACCOUNTS:
+        return None
+    return match.group(1)
+
+
+def to_int(value: Any) -> int | None:
+    """``value`` as an int, or ``None`` when it is not a whole number."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _iso_from_timestamp(timestamp: Any) -> str | None:
+    """FxTwitter's epoch-seconds ``created_timestamp`` as ``YYYY-MM-DDTHH:MM:SSZ``."""
+    try:
+        return datetime.fromtimestamp(int(timestamp), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (TypeError, ValueError, OSError, OverflowError):
+        return None
+
+
+def _engagement(status: dict[str, Any]) -> dict[str, int | None]:
+    """The post's engagement counts, ``None`` for anything unreadable."""
+    return {
+        "likes": to_int(status.get("likes")),
+        "reposts": to_int(status.get("reposts")),
+        "replies": to_int(status.get("replies")),
+        "quotes": to_int(status.get("quotes")),
+        "views": to_int(status.get("views")),
+    }
+
+
+def _status_item(status: dict[str, Any]) -> dict[str, Any]:
+    """Map an FxTwitter status object to a canonical item dict."""
+    author = status.get("author")
+    return {
+        "id": str(status["id"]) if status.get("id") is not None else None,
+        "url": status.get("url") if isinstance(status.get("url"), str) else None,
+        "author": author.get("screen_name") if isinstance(author, dict) else None,
+        "text": status.get("text") if isinstance(status.get("text"), str) else None,
+        "published_at": _iso_from_timestamp(status.get("created_timestamp")),
+        "engagement": _engagement(status),
+        "source": "fxtwitter",
+    }
+
+
+def _status_post_id(url: str) -> str:
+    """Validate an x.com status URL (SSRF-safe) and return its post ID.
+
+    Raises ``ValueError`` for an unsupported/blocked URL or a non-status URL.
+    """
+    validate_url(url)
+    post_id = parse_id(url)
+    if not post_id:
+        raise ValueError("not an x.com status URL")
+    return post_id
+
+
+def _check_code(data: Any, what: str) -> None:
+    """Reject a response whose FxTwitter ``code`` is not success."""
+    if not isinstance(data, dict):
+        raise base.SourceError("upstream_error", f"FxTwitter returned an unrecognized {what}")
+    code = data.get("code", 200)
+    if code not in (None, 200):
+        raise base.SourceError(
+            "not_found" if code == 404 else "upstream_error",
+            f"FxTwitter answered code {code} for {what}",
+        )
+
+
+def _own_thread(items: list[dict[str, Any]], post_id: str) -> list[dict[str, Any]]:
+    """The requested author's posts in a thread, after the last post by anyone else."""
+    ids = [item["id"] for item in items]
+    if post_id not in ids:
+        raise base.SourceError(
+            "upstream_error", "FxTwitter's thread does not contain the requested post"
+        )
+    author = items[ids.index(post_id)]["author"]
+    author = author.casefold() if isinstance(author, str) else ""
+    if not author:
+        return items
+    start = max((i + 1 for i, item in enumerate(items)
+                 if (item.get("author") or "").casefold() != author), default=0)
+    return items[start:]
+
+
+def read_x_thread(url: str, max_items: int = 30) -> SearchResponse | ErrorResponse:
+    """Read the thread containing the x.com post at ``url`` (the author's own posts)."""
+    try:
+        post_id = _status_post_id(url)
+        data = base.fetch_json(f"{FX_API}/thread/{post_id}", limiter=_limiter)
+        _check_code(data, "thread")
+        statuses = data.get("thread")
+        if not isinstance(statuses, list):
+            raise base.SourceError("upstream_error", "FxTwitter returned an unrecognized thread")
+        items = [_status_item(status) for status in statuses if isinstance(status, dict)]
+        return base.items_response(_own_thread(items, post_id)[:max_items], url)
+    except ValueError as exc:
+        return base.to_error_response(base.SourceError("usage", str(exc)))
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+
+
+def read_x_replies(url: str, max_items: int = 30) -> SearchResponse | ErrorResponse:
+    """Read replies to the x.com post at ``url``, in FxTwitter's conversation order."""
+    try:
+        post_id = _status_post_id(url)
+        data = base.fetch_json(f"{FX_API}/conversation/{post_id}", limiter=_limiter)
+        _check_code(data, "conversation")
+        replies = data.get("replies")
+        if not isinstance(replies, list):
+            raise base.SourceError(
+                "upstream_error", "FxTwitter returned an unrecognized conversation"
+            )
+        items = [_status_item(status) for status in replies if isinstance(status, dict)]
+        return base.items_response(items[:max_items], url)
+    except ValueError as exc:
+        return base.to_error_response(base.SourceError("usage", str(exc)))
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+
+
+def _looks_like_url(value: str) -> bool:
+    lowered = value.lower()
+    return "://" in lowered or lowered.startswith(
+        ("x.com/", "twitter.com/", "www.x.com/", "www.twitter.com/")
+    )
+
+
+def _timeline_owner(status: dict[str, Any]) -> str | None:
+    """The account a timeline post is attributed to: the reposter, or its author."""
+    reposted = status.get("reposted_by")
+    if isinstance(reposted, dict) and isinstance(reposted.get("screen_name"), str):
+        return reposted["screen_name"]
+    author = status.get("author")
+    return author.get("screen_name") if isinstance(author, dict) else None
+
+
+def read_x_timeline(handle: str, max_items: int = 30) -> SearchResponse | ErrorResponse:
+    """Read an account's newest posts for ``handle`` (bare handle or profile URL)."""
+    try:
+        name = parse_handle(handle)
+        if not name:
+            raise ValueError("not an x.com handle or profile URL")
+        if _looks_like_url(handle):
+            validate_url(handle)
+        params = {"count": min(max_items, TIMELINE_PAGE_MAX)}
+        url = f"{FX_API}/profile/{quote(name, safe='')}/statuses?{urlencode(params)}"
+        data = base.fetch_json(url, limiter=_limiter)
+        _check_code(data, "timeline")
+        results = data.get("results")
+        if not isinstance(results, list):
+            raise base.SourceError("upstream_error", "FxTwitter returned an unrecognized timeline")
+        kept = []
+        for status in results:
+            if not isinstance(status, dict):
+                continue
+            owner = _timeline_owner(status)
+            if (owner or "").casefold() == name.casefold():
+                kept.append(_status_item(status))
+        return base.items_response(kept[:max_items], handle)
+    except ValueError as exc:
+        return base.to_error_response(base.SourceError("usage", str(exc)))
+    except base.SourceError as exc:
+        return base.to_error_response(exc)

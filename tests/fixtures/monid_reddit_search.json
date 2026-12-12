@@ -1,0 +1,50 @@
+{
+  "query": "claude code",
+  "posts": [
+    {
+      "id": "1x50tsb",
+      "url": "https://www.reddit.com/r/SideProject/comments/1x50tsb/ive_shipped_4_products_the_launch_nearly_broke_me/",
+      "author": {
+        "handle": "karamanbk",
+        "displayName": null
+      },
+      "title": "I've shipped 4 products. The launch nearly broke me every time, so I put the growth work inside Claude Code",
+      "subreddit": "SideProject",
+      "text": "I've shipped 4 products. The building part was fine. The launch nearly broke me every single time.\n\nWith Claude Code and Codex, building stopped being the hard part. Getting anyone to find what I built did.\n\nThe work I kept skipping was always the same. Fixing the site for Google and ChatGPT, getting pages indexed, listing on directories, writing the pages people search for, answering threads where buyers ask for a tool.\n\nSo I built Shipfound. It's a plugin for Claude Code and Codex. You type grow, and your agent picks one move for the day and does it in your repo and your own browser.\n\nSite fixes and new pages go out as pull requests. You review and merge. Directory and launch forms get filled in your browser. You press submit. It never posts, sends or merges for you.\n\nA result only shows as verified after the server checks it live. AI answers are checked 4 times per question, so you see \"named in 3 of 4 runs\" instead of one lucky answer.\n\nI just listed it on Indie Hackers. I'm using\u2026",
+      "likes": 1,
+      "comments": 1,
+      "postedAt": "2026-10-13T16:10:14.000Z",
+      "thumbnailUrl": null
+    },
+    {
+      "id": "1x50r87",
+      "url": "https://www.reddit.com/r/jailbreak/comments/1x50r87/release_crest_a_proper_hires_music_player_for/",
+      "author": {
+        "handle": "jewmatrix",
+        "displayName": null
+      },
+      "title": "[Release] Crest - a proper hi-res music player for jailbroken iOS 15+ (beta)",
+      "subreddit": "jailbreak",
+      "text": "The stock Music app wouldn\u2019t play half my library, so I built my own player. Crest plays your own files. No streaming, no account.\n\n**Formats**\n\nFLAC, ALAC, WAV, AIFF, MP3, AAC, Opus, Vorbis, APE, WavPack, MPC, TAK, TTA, WMA, DSD and CUE sheets. It also plays songs already synced to the Music app (not Apple Music downloads or DRM content).\n\n**Playback**\n\n* Every song plays at its own sample rate, with no resampling unless your output can\u2019t handle it\n* Gapless, crossfade, and automix, which blends songs on the beat and matches loudness (albums stay gapless)\n* ReplayGain / loudness leveling\n* Tempo + key lock\n\n**Sound**\n\n* 16-band parametric or graphic EQ, with AutoEq import\n* Per-output EQ: speaker, AirPods, USB DAC etc. each keep their own settings and switch automatically when you connect\n* Balance, stereo width, mono, reverb\n\n**Library and extras**\n\n* Synced lyrics, visualizer, smart playlists, ratings, listening stats\n* Scrobbling to [Last.fm](http://Last.fm) and ListenBrainz\n* Now\u2026",
+      "likes": 1,
+      "comments": 3,
+      "postedAt": "2026-10-13T16:07:40.000Z",
+      "thumbnailUrl": null
+    },
+    {
+      "id": "1x50ani",
+      "url": "https://www.reddit.com/r/emailprivacy/comments/1x50ani/i_built_an_mcp_server_into_my_mac_mail_app_so/",
+      "author": {
+        "handle": "karakhanyans",
+        "displayName": null
+      },
+      "title": "I built an MCP server into my Mac mail app so Claude can work across all my inboxes (Gmail, iCloud, Outlook, any IMAP), not just one",
+      "subreddit": "emailprivacy",
+      "text": "I'm the solo dev behind bytemail, a native Mac mail client (Swift, no Electron). Today's update adds a built-in MCP server, and I'd love feedback from people who actually use MCP day to day.\n\n**The problem:**\u00a0every email MCP I tried covered one account, usually Gmail, and most ran through someone's cloud. I have five inboxes. I wanted Claude to see all of them, without handing my mail to another server.\n\n**What it does:**\u00a0Claude, Claude Code, Codex, Cursor, LM Studio or any MCP client can work with every account you've added to bytemail (Gmail, iCloud, Outlook/M365, Fastmail, Yahoo, Proton via Bridge, any IMAP). Things I ask it daily:\n\n* \"Find last week's invoices and add them up\" \u2192 PDFs from three accounts, one total\n* \"Who's still waiting on a reply from me? Draft answers\" \u2192 drafts appear in bytemail, from the right address\n* \"File this month's receipts into a Receipts folder\"\n* \"Remind me if Tom\u00e1s doesn't answer by Friday\"\n\n27 tools: search (local index first, then the mail servers\u2026",
+      "likes": 1,
+      "comments": 2,
+      "postedAt": "2026-10-13T15:50:37.000Z",
+      "thumbnailUrl": null
+    }
+  ]
+}

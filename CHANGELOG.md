@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.7] - 2026-12-12
+
+### Added
+- Three Monid Free Reddit API tools: `search_reddit`, `read_subreddit_posts`,
+  `read_reddit_user` (module `web_search_mcp/sources/monid_reddit.py`, provider
+  `sft`). Every list call is bounded by `limit`; missing/invalid key returns an
+  honest error instead of fabricated data.
+
 ## [0.11.6] - 2026-12-12
 
 ### Fixed

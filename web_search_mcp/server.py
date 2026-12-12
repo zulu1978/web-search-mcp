@@ -216,6 +216,24 @@ def _get_read_appstore():
     return read_appstore
 
 
+def _get_monid_search_reddit():
+    from .sources.monid_reddit import search_reddit
+
+    return search_reddit
+
+
+def _get_monid_read_subreddit():
+    from .sources.monid_reddit import read_subreddit_posts
+
+    return read_subreddit_posts
+
+
+def _get_monid_read_user():
+    from .sources.monid_reddit import read_reddit_user
+
+    return read_reddit_user
+
+
 _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
 _logger = logging.getLogger("web-search-mcp")
@@ -1378,6 +1396,90 @@ def read_appstore(
     except Exception as e:
         _logger.exception("read_appstore failed")
         return format_error("read_appstore failed", str(e))
+
+
+@mcp.tool(
+    name="search_reddit",
+    annotations={
+        "title": "Search Reddit",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def search_reddit(query: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Search Reddit posts by keyword across every subreddit (Monid free API).
+
+    Args:
+        query: What to search Reddit posts for (a few keywords work best).
+        depth: How many posts to return (quick/default/deep; capped at 10).
+
+    Returns:
+        A SearchResponse with the matching posts, or an ErrorResponse.
+    """
+    try:
+        return _get_monid_search_reddit()(query=query, depth=depth)
+    except Exception as e:
+        _logger.exception("search_reddit failed")
+        return format_error("search_reddit failed", str(e))
+
+
+@mcp.tool(
+    name="read_subreddit_posts",
+    annotations={
+        "title": "Read Subreddit posts",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_subreddit_posts(
+    subreddit: str, sort: str = "hot", depth: Depth = "default"
+) -> SearchResponse | ErrorResponse:
+    """Read a public subreddit's hot, new or top posts (Monid free API).
+
+    Args:
+        subreddit: A subreddit name, ``r/name`` or a reddit.com URL.
+        sort: ``hot`` (default), ``new`` or ``top``.
+        depth: How many posts to return (quick/default/deep; capped at 25).
+
+    Returns:
+        A SearchResponse with the subreddit's posts, or an ErrorResponse.
+    """
+    try:
+        return _get_monid_read_subreddit()(subreddit=subreddit, sort=sort, depth=depth)
+    except Exception as e:
+        _logger.exception("read_subreddit_posts failed")
+        return format_error("read_subreddit_posts failed", str(e))
+
+
+@mcp.tool(
+    name="read_reddit_user",
+    annotations={
+        "title": "Read Reddit user",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_reddit_user(handle: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+    """Read a Reddit user's public profile (Monid free API).
+
+    Args:
+        handle: A username, ``u/name`` or a reddit.com/user/... profile URL.
+        depth: Accepted for consistency; a user profile is a single item.
+
+    Returns:
+        A SearchResponse with one result (the user), or an ErrorResponse.
+    """
+    try:
+        return _get_monid_read_user()(handle=handle, depth=depth)
+    except Exception as e:
+        _logger.exception("read_reddit_user failed")
+        return format_error("read_reddit_user failed", str(e))
 
 
 def main() -> None:

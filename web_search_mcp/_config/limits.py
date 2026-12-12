@@ -14,6 +14,9 @@ DEPTH_LIMITS: dict[str, dict[str, int]] = {
     "linkedin_read": {"quick": 10, "default": 25, "deep": 50},
     "fxtwitter_read": {"quick": 12, "default": 30, "deep": 60},
     "appstore": {"quick": 5, "default": 15, "deep": 30},
+    # Monid Free Reddit API (provider "sft"); list calls capped by the free endpoint
+    "monid_search": {"quick": 5, "default": 10, "deep": 10},
+    "monid_subreddit": {"quick": 5, "default": 10, "deep": 25},
 }
 
 ENRICH_LIMITS: dict[str, dict[str, int]] = {

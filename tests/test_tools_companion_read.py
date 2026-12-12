@@ -25,21 +25,24 @@ NEW_TOOLS = [
     "read_x_timeline",
     "search_appstore",
     "read_appstore",
+    "search_reddit",
+    "read_subreddit_posts",
+    "read_reddit_user",
 ]
 
 
-def test_tool_surface_grows_to_23():
+def test_tool_surface_grows_to_26():
     src = SERVER_SOURCE.read_text()
-    assert src.count("@mcp.tool(") == 23
+    assert src.count("@mcp.tool(") == 26
 
 
-def test_runtime_tool_registry_has_23():
+def test_runtime_tool_registry_has_26():
     # Inspect the live FastMCP registry (not just the decorator count) so the
     # assertion fails if a tool is removed from registration but kept in source.
     tm = getattr(server.mcp, "_tool_manager", None)
     assert tm is not None, "FastMCP exposes no tool registry to introspect"
     registered = set(tm._tools)
-    assert len(registered) == 23
+    assert len(registered) == 26
     for name in NEW_TOOLS:
         assert name in registered, f"{name} is not registered on the FastMCP server"
 
@@ -62,7 +65,7 @@ def test_new_tools_have_read_only_annotations():
 
 def test_new_tools_use_read_prefix():
     # The read tools follow the fetch_*/read_ naming convention (search tools keep search_).
-    read_tools = [t for t in NEW_TOOLS if t != "search_appstore"]
+    read_tools = [t for t in NEW_TOOLS if not t.startswith("search_")]
     assert all(t.startswith("read_") for t in read_tools)
 
 

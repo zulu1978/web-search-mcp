@@ -1,0 +1,50 @@
+{
+  "subreddit": "python",
+  "posts": [
+    {
+      "id": "1yiq6ea",
+      "url": "https://www.reddit.com/r/Python/comments/1yiq6ea/saturday_daily_thread_resource_request_and/",
+      "author": {
+        "handle": "AutoModerator",
+        "displayName": null
+      },
+      "title": "Saturday Daily Thread: Resource Request and Sharing! Daily Thread",
+      "subreddit": "Python",
+      "text": "Weekly Thread: Resource Request and Sharing \ud83d\udcda\nStumbled upon a useful Python resource? Or are you looking for a guide on a specific topic? Welcome to the Resource Request and Sharing thread!\nHow it Works:\n\nRequest: Can't find a resource on a particular topic? Ask here!\n\nShare: Found something useful? Share it with the community.\n\nReview: Give or get opinions on Python resources you've used.\n\nGuidelines:\n\nPlease include the type of resource (e.g., book, video, article) and the topic.\n\nAlways be respectful when reviewing someone else's shared resource.\n\nExample Shares:\n\nBook: \"Fluent Python\" - Great for understanding Pythonic idioms.\n\nVideo: Python Data Structures - Excellent overview of Python's built-in data structures.\n\nArticle: Understanding Python Decorators - A deep dive into decorators.\n\nExample Requests:\n\nLooking for: Video tutorials on web scraping with Python.\n\nNeed: Book recommendations for Python machine learning.\n\nShare the knowledge, enrich the community. Happy learning! \ud83c\udf1f",
+      "likes": 8,
+      "comments": 0,
+      "postedAt": "2026-12-12T00:00:15.000Z",
+      "thumbnailUrl": null
+    },
+    {
+      "id": "1yiza3x",
+      "url": "https://www.reddit.com/r/Python/comments/1yiza3x/i_am_do_python_in_python/",
+      "author": {
+        "handle": "Open-Stranger2032",
+        "displayName": null
+      },
+      "title": "I am do python in python",
+      "subreddit": "Python",
+      "text": "Code:\n\nimport random\n\n#\u041a\u043e\u043c\u0430\u043d\u0434\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430:\n\na1 = input(\"/Pypy.\")\n\n#\u041a\u043e\u043c\u0430\u043d\u0434\u044b:\n\nb1 = \"random\" #\u0440\u0430\u043d\u0434\u043e\u043c \u043e\u0442 n< \u0434\u043e n>\n\nc1 = \"print\" #\u0432\u044b\u0432\u043e\u0434\u0438\u0442 \u0442\u0435\u043a\u0441\u0442\n\nd = \"random.choice\" #\u0440\u0430\u043d\u0434\u043e\u043c\u043d\u044b\u0439 \u0432\u044b\u0431\u043e\u0440\n\ne = \"help\" #Pypython help\n\nf = \"ru.help\" #\u0420\u0443\u0441\u0441\u043a\u0430\u044f \u0441\u043f\u0440\u0430\u0432\u043a\u0430\n\ng = \"01.01\" # \u041d\u043e\u0432\u044b\u0439 \u0433\u043e\u0434\n\n#\u041a\u0430\u043a \u0440\u0430\u0431\u043e\u0442\u0430\u044e\u0442 \u043a\u043e\u043c\u0430\u043d\u0434\u044b:\n\nif a1== b1:\na = int(input(\"\"))\n\nb = int(input(\"\"))\n\nc = random.randint(a, b)\n\nprint(c)\nelif a1 == c1:\na2 = input(\"print: \")\n\nprint(a2)\nelif a1 == d:\na3 = input()\n\nb3 = input()\n\nc3 = random.choice(\\[a3, b3\\])\n\nprint(c3)\nelif a1 == e:\nprint(\"Pypython help: <print> for text output to the screen, <random> for random number \u00abn<\u00bb, \u00abn>\u00bb, <random.choice> for you know from name\")\nelif a1 == f:\nprint(\"\u0421\u043f\u0440\u0430\u0432\u043a\u0430 \u043d\u0430 \u0440\u0443\u0441\u0441\u043a\u043e\u043c: <print> \u0434\u043b\u044f \u0432\u044b\u0432\u043e\u0434\u0430 \u0442\u0435\u043a\u0441\u0442\u0430 \u043d\u0430 \u044d\u043a\u0440\u0430\u043d, <random> \u0434\u043b\u044f \u0441\u043b\u0443\u0447\u0430\u0439\u043d\u043e\u0433\u043e \u0447\u0438\u0441\u043b\u0430 \u043e\u0442 n< \u0434\u043e n>, <random.choice> \u0434\u043b\u044f \u0440\u0430\u043d\u0434\u043e\u043c\u043d\u043e\u0433\u043e \u0432\u044b\u0431\u043e\u0440\u0430\")\nelif a1 == g:\nprint(\"Happy new year! I want for you are be happy everyday and no sad in live!\")",
+      "likes": 0,
+      "comments": 0,
+      "postedAt": "2026-12-12T08:39:48.000Z",
+      "thumbnailUrl": null
+    },
+    {
+      "id": "1yhqmes",
+      "url": "https://www.reddit.com/r/Python/comments/1yhqmes/critical_unpatched_vulnerabilities_in_orjson/",
+      "author": {
+        "handle": "zurtex",
+        "displayName": null
+      },
+      "title": "Critical unpatched vulnerabilities in orjson",
+      "subreddit": "Python",
+      "text": "Coming via DPO a blog post about arbitrary code execution in json parsing in the orjson library:\n\nhttps://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/\n\nIf it's a direct dependency you can use the tempoary fork meteorjson, or switch to other libraries like json (in the standard library), or jiter from pydantic.\n\nIf it's a transitive dependency you may need to analyze how your application stack uses it.",
+      "likes": 70,
+      "comments": 28,
+      "postedAt": "2026-12-10T19:00:52.000Z",
+      "thumbnailUrl": null
+    }
+  ]
+}

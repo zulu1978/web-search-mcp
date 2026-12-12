@@ -23,6 +23,8 @@ Independent calls can run in parallel. Keep batches modest (DuckDuckGo rate-limi
 | ------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Anything: first pass                 | `search_web`                                                    | Default `max_results` is 5; use 8-10 for research. `search_type="news"` for news, `time_range` ("d", "w", "m", "y") for recency, `domain` to scope to one site                        |
 | Read a source in full                | `fetch_page`                                                    | Needed for every long-form source you plan to cite in depth                                                                                                                           |
+| Read a community thread/post in full | `read_reddit`, `read_x_thread`, `read_x_replies`, `read_x_timeline`, `read_hackernews_thread`, `read_linkedin_post`, `read_linkedin_profile` | Deep-read companions to a search: search finds the item, the `read_*` tool fetches the full thread/post/profile. No reddit.com request (Arctic Shift), no X login (FxTwitter), no cookies (LinkedIn). Cap with `max_items`. |
+| Apps and their reviews               | `search_appstore`, `read_appstore`                              | App Store listings + customer reviews via public iTunes feeds                                                                                                                       |
 | Background, definitions              | `search_wikipedia`                                              | Full text of the top article                                                                                                                                                          |
 | Academic work                        | `search_arxiv`                                                  | Field prefixes: `ti:`, `au:`, `abs:`, `cat:`                                                                                                                                          |
 | Tech debate, expert critique         | `search_hackernews`                                             | `from_date`/`to_date` only work together                                                                                                                                              |
@@ -98,7 +100,7 @@ For academic or background topics, add `search_arxiv` or `search_wikipedia` here
 
 ### Phase 2 - Deep read
 
-Pick the 2-4 strongest long-form sources from Phase 1 (official docs, a substantive article, a paper, a changelog) and read them with `fetch_page`. Snippets are not enough to characterize a source; this step is where you find the specifics that make a report useful.
+Pick the 2-4 strongest long-form sources from Phase 1 (official docs, a substantive article, a paper, a changelog) and read them with `fetch_page`. Snippets are not enough to characterize a source; this step is where you find the specifics that make a report useful. For community threads and posts found in Phase 1, use the matching `read_*` tool (`read_reddit`, `read_x_thread`, `read_hackernews_thread`, `read_linkedin_post`) instead of `fetch_page` - they fetch the full discussion without scraping or login walls.
 
 ### Phase 3 - Community mining
 
@@ -117,6 +119,7 @@ Per-platform notes:
 - **HN:** results carry `top_comments` and `comment_insights`; use them before fetching threads.
 - **GitHub:** results carry `state`, `labels`, `engagement.reactions`, and (for top hits) `top_comments`. Closed PRs show how something was fixed. Use `fetch_github_thread` for the body (needs `gh`) and `fetch_github_comments` for the discussion (no `gh`).
 - **X:** results carry engagement (likes, retweets, replies) but it is a noisy, short-horizon signal. Corroborate against other sources.
+- **Read tools for a known item:** once a search identifies a specific thread or post (Reddit, X, HN, LinkedIn), read it in full with the matching `read_*` tool rather than `fetch_page` - they are built for the platform's structure and avoid login/scrape walls (Arctic Shift for Reddit, FxTwitter for X).
 
 ### Phase 4 - Synthesis
 

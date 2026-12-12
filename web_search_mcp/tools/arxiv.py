@@ -20,17 +20,6 @@ SortCriterion = Literal["relevance", "submitted_date", "updated_date"]
 MAX_RESULTS_CAP = 50
 
 
-def _get_criterion_map():
-    """Lazy-load arxiv and return the criterion map."""
-    import arxiv  # type: ignore[import-untyped]
-
-    return {
-        "relevance": arxiv.SortCriterion.Relevance,
-        "submitted_date": arxiv.SortCriterion.SubmittedDate,
-        "updated_date": arxiv.SortCriterion.LastUpdatedDate,
-    }
-
-
 def _search_arxiv(
     query: str,
     max_results: int = 10,
@@ -63,7 +52,11 @@ def _search_arxiv(
         num_retries=3,
     )
 
-    criterion_map = _get_criterion_map()
+    criterion_map = {
+        "relevance": arxiv.SortCriterion.Relevance,
+        "submitted_date": arxiv.SortCriterion.SubmittedDate,
+        "updated_date": arxiv.SortCriterion.LastUpdatedDate,
+    }
     sort_criterion = criterion_map.get(sort_by, arxiv.SortCriterion.Relevance)
 
     try:

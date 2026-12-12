@@ -26,7 +26,6 @@ REPO_API = "https://api.github.com/repos"
 DEPTH_LIMITS = _ALL_DEPTH_LIMITS["github"]
 ENRICH_LIMITS = _ALL_ENRICH_LIMITS["github"]
 
-MAX_WORKERS = 5
 TIMEOUT = 30
 
 

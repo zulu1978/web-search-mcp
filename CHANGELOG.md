@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.8] - 2026-12-12
+
+### Changed
+- Codebase cleanup: extracted shared CLI helpers into `web_search_mcp/tools/_cli.py`
+  (`run_cli`, `coerce_list`, `is_available`, `_log`); deduped `digg` and `techmeme`
+  to use them; replaced 29 per-tool `_get_*` lazy helpers in `server.py` with one
+  `_lazy_import`; inlined `_get_criterion_map` in `arxiv`; removed unused
+  `MAX_WORKERS` in `github`.
+
+### Fixed
+- `techmeme._run_cli` now normalizes a top-level JSON array from the CLI to the
+  `{"results": [...]}` envelope (previously crashed with `AttributeError`).
+
+### Added
+- Unit tests for the shared CLI helpers (`tests/test_cli.py`) and a techmeme
+  regression test for the top-level-array case.
+
 ## [0.11.7] - 2026-12-12
 
 ### Added

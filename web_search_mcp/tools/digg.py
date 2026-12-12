@@ -9,10 +9,7 @@ Activation gate: only available when digg-pp-cli is on PATH.
 
 from __future__ import annotations
 
-import json
 import logging
-import shutil
-import subprocess
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,10 +17,13 @@ from .._config import DEPTH_LIMITS as _ALL_DEPTH_LIMITS
 from .._models import ErrorResponse, SearchResponse, items_to_search_response
 from .._models.types import Depth, ResponseFormat
 from .._utils import format_results_markdown, time_range_to_date_window, token_overlap_relevance
+from ._cli import _log as _cli_log
+from ._cli import is_available, run_cli
 
 logger = logging.getLogger(__name__)
 
 CLI_BIN = "digg-pp-cli"
+_PREFIX = "Digg"
 
 DEPTH_CONFIG = _ALL_DEPTH_LIMITS.get("digg", {"quick": 8, "default": 20, "deep": 40})
 ENRICH_CONFIG = {"quick": 0, "default": 3, "deep": 5}
@@ -33,12 +33,7 @@ POSTS_TIMEOUT = 15
 
 
 def _log(msg: str) -> None:
-    logger.debug("[Digg] %s", msg)
-
-
-def is_available() -> bool:
-    """True when the digg-pp-cli binary is on PATH."""
-    return shutil.which(CLI_BIN) is not None
+    _cli_log(logger, _PREFIX, msg)
 
 
 def _today() -> datetime:
@@ -109,40 +104,7 @@ def _build_posts_args(cluster_url_id: str, posts_per: int) -> list[str]:
 
 def _run_cli(cmd: list[str], timeout: int) -> dict[str, Any]:
     """Invoke digg-pp-cli and parse the JSON envelope. Never raises."""
-    if not is_available():
-        return {"results": [], "error": f"{CLI_BIN} not on PATH"}
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired as exc:
-        _log(f"Timeout: {exc}")
-        return {"results": [], "error": str(exc)}
-    except FileNotFoundError as exc:
-        _log(f"Binary missing: {exc}")
-        return {"results": [], "error": str(exc)}
-    except OSError as exc:
-        _log(f"Spawn failed: {exc}")
-        return {"results": [], "error": str(exc)}
-
-    if result.returncode != 0:
-        snippet = (result.stderr or "").strip().splitlines()[:1]
-        first = snippet[0] if snippet else f"exit {result.returncode}"
-        _log(f"CLI exit {result.returncode}: {first}")
-        return {"results": [], "error": first}
-
-    stdout = result.stdout or ""
-    if not stdout.strip():
-        return {"results": []}
-    try:
-        data = json.loads(stdout)
-    except json.JSONDecodeError as exc:
-        _log(f"JSON decode failed: {exc}")
-        return {"results": [], "error": f"json decode: {exc}"}
-
+    data = run_cli(logger, _PREFIX, CLI_BIN, cmd, timeout)
     if not isinstance(data, dict):
         return {"results": []}
     results = data.get("results")
@@ -374,7 +336,7 @@ def digg_search_tool(
             error="Query cannot be empty", details="Provide a non-empty search query."
         )
 
-    if not is_available():
+    if not is_available(CLI_BIN):
         return ErrorResponse(
             error="Digg search unavailable",
             details=(

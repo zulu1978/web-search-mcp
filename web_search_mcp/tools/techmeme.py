@@ -5,21 +5,21 @@ Shells out to techmeme-pp-cli to search Techmeme's live archive (2005+).
 
 from __future__ import annotations
 
-import json
 import logging
 import re
-import shutil
-import subprocess
 from typing import Any
 
 from .._config import DEPTH_LIMITS as _ALL_DEPTH_LIMITS
 from .._models import ErrorResponse, SearchResponse, items_to_search_response
 from .._models.types import Depth, ResponseFormat
 from .._utils import format_results_markdown, time_range_to_date_window, token_overlap_relevance
+from ._cli import _log as _cli_log
+from ._cli import coerce_list, is_available, run_cli
 
 logger = logging.getLogger(__name__)
 
 CLI_BIN = "techmeme-pp-cli"
+_PREFIX = "Techmeme"
 
 DEPTH_CONFIG = _ALL_DEPTH_LIMITS.get("techmeme", {"quick": 8, "default": 16, "deep": 30})
 MIN_HEADLINE_WORDS = 4
@@ -29,26 +29,11 @@ _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _log(msg: str) -> None:
-    logger.debug("[Techmeme] %s", msg)
-
-
-def is_available() -> bool:
-    """True when the techmeme-pp-cli binary is on PATH."""
-    return shutil.which(CLI_BIN) is not None
+    _cli_log(logger, _PREFIX, msg)
 
 
 def _build_search_args(topic: str) -> list[str]:
     return [CLI_BIN, "search", topic, "--json"]
-
-
-def _coerce_list(data: Any) -> list[dict[str, Any]]:
-    if isinstance(data, list):
-        return [r for r in data if isinstance(r, dict)]
-    if isinstance(data, dict):
-        results = data.get("results")
-        if isinstance(results, list):
-            return [r for r in results if isinstance(r, dict)]
-    return []
 
 
 def _record_iso_date(rec: dict[str, Any]) -> str | None:
@@ -59,43 +44,15 @@ def _record_iso_date(rec: dict[str, Any]) -> str | None:
 
 
 def _run_cli(cmd: list[str], timeout: int) -> dict[str, Any]:
-    if not is_available():
-        return {"results": [], "error": f"{CLI_BIN} not on PATH"}
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired as exc:
-        _log(f"Timeout: {exc}")
-        return {"results": [], "error": str(exc)}
-    except FileNotFoundError as exc:
-        _log(f"Binary missing: {exc}")
-        return {"results": [], "error": str(exc)}
-    except OSError as exc:
-        _log(f"Spawn failed: {exc}")
-        return {"results": [], "error": str(exc)}
-
-    if result.returncode != 0:
-        snippet = (result.stderr or "").strip().splitlines()[:1]
-        first = snippet[0] if snippet else f"exit {result.returncode}"
-        _log(f"CLI exit {result.returncode}: {first}")
-        return {"results": [], "error": first}
-
-    stdout = result.stdout or ""
-    if not stdout.strip():
-        return {"results": []}
-    if stdout.strip().startswith(_NO_RESULTS_PREFIX):
-        return {"results": []}
-    try:
-        data = json.loads(stdout)
-    except json.JSONDecodeError as exc:
-        _log(f"JSON decode failed: {exc}")
-        return {"results": [], "error": f"json decode: {exc}"}
-
-    return {"results": _coerce_list(data)}
+    data = run_cli(logger, _PREFIX, CLI_BIN, cmd, timeout, _NO_RESULTS_PREFIX)
+    if isinstance(data, dict):
+        # Normalize the envelope: coerce "results" to a list of dicts.
+        # Preserves the "error" key on failure envelopes.
+        data["results"] = coerce_list(data.get("results"))
+    else:
+        # run_cli returned a bare list (top-level JSON array from the CLI).
+        data = {"results": coerce_list(data)}
+    return data
 
 
 def window_records(
@@ -134,7 +91,7 @@ def search_techmeme(
     """Search Techmeme's live archive via techmeme-pp-cli."""
     if not topic or not topic.strip():
         return {"results": []}
-    if not is_available():
+    if not is_available(CLI_BIN):
         return {"results": [], "error": f"{CLI_BIN} not on PATH"}
     limit = DEPTH_CONFIG.get(depth, DEPTH_CONFIG["default"])
     cmd = _build_search_args(topic)
@@ -239,7 +196,7 @@ def techmeme_search_tool(
             error="Query cannot be empty", details="Provide a non-empty search query."
         )
 
-    if not is_available():
+    if not is_available(CLI_BIN):
         return ErrorResponse(
             error="Techmeme search unavailable",
             details=(

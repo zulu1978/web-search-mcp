@@ -173,3 +173,42 @@ class TestParseTechmemeResponse:
         items = parse_techmeme_response(response, "query")
         assert len(items) == 1
         assert 0 <= items[0]["relevance"] <= 1
+
+
+class TestSearchTechmemeCli:
+    """Test search_techmeme's CLI integration (subprocess mocking is
+    unavoidable — no real techmeme-pp-cli binary is installed)."""
+
+    def test_handles_top_level_json_array(self, monkeypatch) -> None:
+        """A top-level JSON array from the CLI must not crash search_techmeme.
+
+        Regression: the deduped `_run_cli` returned a bare list for a
+        top-level JSON array, and search_techmeme then called
+        `response.get("results")` on it -> AttributeError. It must be
+        normalized to the {"results": [...]} envelope instead.
+        """
+        import json as _json
+
+        from web_search_mcp.tools import _cli
+        from web_search_mcp.tools.techmeme import search_techmeme
+
+        payload = [
+            {
+                "headline": "Apple announces new iPhone today",
+                "source": "TechCrunch",
+                "link": "https://example.com/1",
+                "date": "2024-07-15",
+            }
+        ]
+
+        class _Proc:
+            returncode = 0
+            stdout = _json.dumps(payload)
+            stderr = ""
+
+        monkeypatch.setattr(_cli.shutil, "which", lambda _bin: "/fake/techmeme-pp-cli")
+        monkeypatch.setattr(_cli.subprocess, "run", lambda *_a, **_k: _Proc())
+
+        response = search_techmeme("apple", "2024-07-01", "2024-07-31")
+        assert isinstance(response, dict)
+        assert response.get("results") == payload

@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.6] - 2026-12-12
+
+### Fixed
+
+- The three `read_x_*` tools now retry FxTwitter's intermittent HTTP 404/5xx
+  responses (up to 3 attempts, mirroring `research-sources` `FX_TRIES`), so a
+  transient upstream failure no longer surfaces as a hard error; rate limits
+  and usage errors still fail fast.
+- Normalized `ruff format` across the repository.
+
 ## [0.11.5] - 2026-12-12
 
 ### Added

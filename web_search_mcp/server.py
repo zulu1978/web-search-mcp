@@ -39,9 +39,9 @@ from ._models import ErrorResponse, FetchOutputFormat, SearchRequest, SearchResp
 from ._models.types import Depth, ResponseFormat
 from ._utils import format_error
 
-# SortCriterion used in type hints - import at runtime for pydantic/fastmcp evaluation
-# This is now a lightweight import (tools.arxiv no longer imports arxiv at module level)
-from .tools.arxiv import SortCriterion
+# SortCriterion used in type hints - defined locally to avoid importing from tools.arxiv
+
+SortCriterion = Literal["relevance", "submitted_date", "updated_date"]
 
 # ─────────────────────────────────────────────────────────────
 # Lazy import helper
@@ -402,9 +402,23 @@ def search_linkedin(
         markdown_content = result
         structured = None
     else:
+        # result is SearchResponse; extract items for markdown formatting
+        items = [
+            {
+                "name": r.title,
+                "url": r.href or r.url,
+                "headline": r.body or "",
+                "snippet": "",
+                "content_type": "other",
+                "location": "",
+                "about": "",
+                "content_preview": "",
+            }
+            for r in result.results
+        ]
         markdown_content = _lazy_import(
-            "web_search_mcp.social.linkedin", "format_search_results_markdown"
-        )(result)
+            "web_search_mcp.social.linkedin.client", "format_linkedin_markdown"
+        )(items, query)
         structured = result.model_dump() if hasattr(result, "model_dump") else result
 
     return ToolResult(
@@ -1117,9 +1131,20 @@ def search_digg(
             markdown_content = result
             structured = None
         else:
-            markdown_content = _lazy_import(
-                "web_search_mcp.tools.digg", "format_search_results_markdown"
-            )(result)
+            # result is SearchResponse; extract items for markdown formatting
+            items = [
+                {
+                    "title": r.title,
+                    "url": r.href or r.url,
+                    "tldr": r.body,
+                    "engagement": {},
+                    "posts": [],
+                }
+                for r in result.results
+            ]
+            markdown_content = _lazy_import("web_search_mcp.tools.digg", "format_digg_markdown")(
+                items, query
+            )
             structured = result.model_dump() if hasattr(result, "model_dump") else result
 
         return ToolResult(
@@ -1215,9 +1240,19 @@ def search_techmeme(
             markdown_content = result
             structured = None
         else:
+            # result is SearchResponse; extract items for markdown formatting
+            items = [
+                {
+                    "title": r.title,
+                    "url": r.href or r.url,
+                    "source_name": r.body or "",
+                    "date": "",
+                }
+                for r in result.results
+            ]
             markdown_content = _lazy_import(
-                "web_search_mcp.tools.techmeme", "format_search_results_markdown"
-            )(result)
+                "web_search_mcp.tools.techmeme", "format_techmeme_markdown"
+            )(items, query)
             structured = result.model_dump() if hasattr(result, "model_dump") else result
 
         return ToolResult(
@@ -1311,9 +1346,19 @@ def search_polymarket(
             markdown_content = result
             structured = None
         else:
+            # result is SearchResponse; extract items for markdown formatting
+            items = [
+                {
+                    "title": r.title,
+                    "url": r.href or r.url,
+                    "engagement": {},
+                    "outcomes": [],
+                }
+                for r in result.results
+            ]
             markdown_content = _lazy_import(
-                "web_search_mcp.tools.polymarket", "format_search_results_markdown"
-            )(result)
+                "web_search_mcp.tools.polymarket", "format_polymarket_markdown"
+            )(items, query)
             structured = result.model_dump() if hasattr(result, "model_dump") else result
 
         return ToolResult(

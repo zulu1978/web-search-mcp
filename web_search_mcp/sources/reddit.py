@@ -151,15 +151,15 @@ def _item(
     shown = placeholder or text
     if is_post:
         return {
-            "id": "t3_" + str(row["id"]),
-            "url": REDDIT + permalink,
+            "id": f"t3_{row['id']}",
+            "url": f"{REDDIT}{permalink}",
             "title": _string(row.get("title")),
             "author": author,
             "text": shown,
         }
-    url = REDDIT + permalink + "_/" + str(comment_id) + "/"
+    url = f"{REDDIT}{permalink}_/{comment_id}/"
     return {
-        "id": "t1_" + str(comment_id),
+        "id": f"t1_{comment_id}",
         "url": url,
         "title": None,
         "author": author,
@@ -184,7 +184,7 @@ def _comments(rows: Any, post_id: str, permalink: str) -> list[dict[str, Any]]:
             node.get("kind") != "t1"
             or not isinstance(comment_id, str)
             or not _ID.fullmatch(comment_id)
-            or row.get("link_id") != "t3_" + post_id
+            or row.get("link_id") != f"t3_{post_id}"
         ):
             raise base.SourceError(
                 "upstream_error", "Arctic Shift returned an invalid or unrelated comment"

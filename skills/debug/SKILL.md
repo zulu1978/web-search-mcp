@@ -35,7 +35,7 @@ Use the best available tool for the evidence needed. Do not block debugging beca
 | Live outage or release announcement              | `search_x`                                                                | Needs credentials (`XQUIK_API_KEY`, or `AUTH_TOKEN` + `CT0` with Node 22+); skip quietly if unavailable                      |
 | Background on a term or algorithm                | `search_wikipedia`, `search_arxiv`                                        | Rarely needed for bugs                                                                                                       |
 
-Not useful for debugging: `search_linkedin`, `search_digg`, `search_techmeme`, `search_polymarket`, `rerank_results`.
+Not useful for debugging: `search_linkedin`, `search_digg`, `search_techmeme`, `search_polymarket`.
 
 **`search_github` quirks that change how you query it.** It requires `GITHUB_TOKEN` or an authenticated `gh` and returns an empty result without one (empty does not mean no issue exists). It searches issue and PR _titles_ only (`in:title`) and sorts by reactions. So: use short, title-like keywords rather than a full error message, scope with qualifiers inside the query (`repo:owner/name`, `is:open`, `is:pr`), and check `state` and date on each hit, because an old, heavily reacted thread may not match your version. For an exact error string, `search_web` with `domain="github.com"` searches bodies too.
 

@@ -71,8 +71,7 @@ web_search_mcp/
 │   ├── wikipedia.py   # Wikipedia MediaWiki API
 │   ├── digg.py        # Digg AI 1000 clusters via digg-pp-cli
 │   ├── techmeme.py    # Techmeme tech news via techmeme-pp-cli
-│   ├── polymarket.py  # Polymarket prediction markets via Gamma API
-│   └── rerank.py      # Rerank documents against a query (token_overlap / flashrank / hybrid)
+│   └── polymarket.py  # Polymarket prediction markets via Gamma API
 ├── _config/           # Settings, env vars, rate limits, depth tiers
 │   ├── settings.py    # pydantic-settings (EXA_API_KEY, SEARCH_MCP_ prefix)
 │   └── limits.py      # Per-platform quick/default/deep limits, timeouts
@@ -166,7 +165,6 @@ Tests are organized by module with `_internals` suffix for unit tests of interna
 | `test_digg_internals.py`           | CLI parsing, age conversion          |
 | `test_techmeme_internals.py`       | CLI parsing, date windowing          |
 | `test_polymarket_internals.py`     | Query expansion, topic filtering     |
-| `test_rerank.py`                   | All backends, metadata boosts, dedup |
 | `test_http_security.py`            | SSRF protection, URL validation      |
 | `test_e2e_tools.py`                | End-to-end tool smoke tests          |
 

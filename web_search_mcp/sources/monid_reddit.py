@@ -41,6 +41,77 @@ SUBREDDIT_MAX = 25
 _limiter = RateLimiter(requests_per_minute=50)  # free-tier ceiling (50/hour, 200/day)
 
 
+# ─────────────────────────────────────────────────────────────
+# Pure logic functions (extracted for testability)
+# ─────────────────────────────────────────────────────────────
+
+
+def classify_http_status(status: int) -> tuple[str, str] | None:
+    """Classify HTTP status code to error code and message.
+
+    Pure function - no I/O, no side effects.
+    Returns (error_code, message) or None if status is OK (200).
+    """
+    if status == 401:
+        return ("auth_failed", "Monid rejected the API key (HTTP 401)")
+    if status == 402:
+        return ("blocked", "Monid: insufficient balance (HTTP 402)")
+    if status == 429:
+        return ("rate_limited", "Monid rate limit (HTTP 429)")
+    if status != 200:
+        return ("upstream_error", f"Monid answered HTTP {status}")
+    return None
+
+
+def classify_run_status(run_status: str | None, data: dict[str, Any]) -> tuple[str, str] | None:
+    """Classify Monid run lifecycle status.
+
+    Pure function - no I/O, no side effects.
+    Returns (error_code, message) or None if status is OK.
+    """
+    if run_status == "FAILED":
+        return ("upstream_error", "Monid run failed (infrastructure error)")
+    if run_status in ("BLOCKED", "STOPPED", "TIMED_OUT"):
+        reason = data.get("reason") or "no output returned"
+        return ("upstream_error", f"Monid run {run_status}: {reason}")
+    if run_status not in (None, "COMPLETED"):
+        return ("upstream_error", f"Monid run status {run_status!r}")
+    return None
+
+
+def classify_provider_status(provider: dict[str, Any]) -> tuple[str, str] | None:
+    """Classify Monid provider response status.
+
+    Pure function - no I/O, no side effects.
+    Returns (error_code, message) or None if status is OK.
+    """
+    pstatus = provider.get("httpStatus")
+    if pstatus == 404:
+        return ("not_found", "Monid found no match (HTTP 404)")
+    if pstatus == 429:
+        return ("rate_limited", "Monid provider rate limit (HTTP 429)")
+    if isinstance(pstatus, int) and pstatus >= 400:
+        err = provider.get("error") or {}
+        return (
+            "upstream_error",
+            f"Monid provider error HTTP {pstatus}: {err.get('message', '')}",
+        )
+    return None
+
+
+def extract_output_payload(data: dict[str, Any]) -> Any:
+    """Extract output from Monid response data.
+
+    Pure function - no I/O, no side effects.
+    """
+    return data.get("output")
+
+
+# ─────────────────────────────────────────────────────────────
+# Effect functions (I/O operations)
+# ─────────────────────────────────────────────────────────────
+
+
 def _post_run(endpoint: str, input_: dict[str, Any]) -> Any:
     """POST ``/v1/run`` and return the provider ``output``, or raise :class:`SourceError`.
 
@@ -64,43 +135,32 @@ def _post_run(endpoint: str, input_: dict[str, Any]) -> Any:
     except httpx.TransportError as exc:
         raise base.SourceError("network_error", f"api.monid.ai: network error: {exc}") from None
 
-    status = response.status_code
-    if status == 401:
-        raise base.SourceError("auth_failed", "Monid rejected the API key (HTTP 401)")
-    if status == 402:
-        raise base.SourceError("blocked", "Monid: insufficient balance (HTTP 402)")
-    if status == 429:
-        raise base.SourceError("rate_limited", "Monid rate limit (HTTP 429)")
-    if status != 200:
-        raise base.SourceError("upstream_error", f"Monid answered HTTP {status}")
+    # Classify HTTP status (pure)
+    http_error = classify_http_status(response.status_code)
+    if http_error:
+        raise base.SourceError(*http_error)
+
     try:
-        data = response.json()
+        response_data = response.json()
     except ValueError:
         raise base.SourceError("upstream_error", "Monid returned invalid JSON") from None
-    if not isinstance(data, dict):
+    if not isinstance(response_data, dict):
         raise base.SourceError("upstream_error", "Monid returned an unexpected response")
 
-    run_status = data.get("status")
-    if run_status == "FAILED":
-        raise base.SourceError("upstream_error", "Monid run failed (infrastructure error)")
-    if run_status in ("BLOCKED", "STOPPED", "TIMED_OUT"):
-        reason = data.get("reason") or "no output returned"
-        raise base.SourceError("upstream_error", f"Monid run {run_status}: {reason}")
-    if run_status not in (None, "COMPLETED"):
-        raise base.SourceError("upstream_error", f"Monid run status {run_status!r}")
+    # Classify run status (pure)
+    run_status = response_data.get("status")
+    run_error = classify_run_status(run_status, response_data)
+    if run_error:
+        raise base.SourceError(*run_error)
 
-    provider = data.get("providerResponse") or {}
-    pstatus = provider.get("httpStatus")
-    if pstatus == 404:
-        raise base.SourceError("not_found", "Monid found no match (HTTP 404)")
-    if pstatus == 429:
-        raise base.SourceError("rate_limited", "Monid provider rate limit (HTTP 429)")
-    if isinstance(pstatus, int) and pstatus >= 400:
-        err = provider.get("error") or {}
-        raise base.SourceError(
-            "upstream_error", f"Monid provider error HTTP {pstatus}: {err.get('message', '')}"
-        )
-    return data.get("output")
+    # Classify provider status (pure)
+    provider = response_data.get("providerResponse") or {}
+    provider_error = classify_provider_status(provider)
+    if provider_error:
+        raise base.SourceError(*provider_error)
+
+    # Extract output (pure)
+    return extract_output_payload(response_data)
 
 
 def _post_item(post: dict[str, Any]) -> SearchResult:

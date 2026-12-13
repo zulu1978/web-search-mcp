@@ -162,7 +162,7 @@ def _review_item(app: dict, entry: dict) -> dict:
         "author": _string(entry["author"]["name"]["label"]),
         "published_at": _utc(entry["updated"]["label"]),
         "text": _string(entry["content"]["label"]),
-        "url": app["url"].split("?")[0] + "?see-all=reviews",
+        "url": f"{app['url'].split('?')[0]}?see-all=reviews",
         "source": "appstore",
         "engagement": {
             "rating": stars,
@@ -247,7 +247,7 @@ def _resolve_read(target: str, country: str) -> tuple[str | None, str]:
     if ID.fullmatch(target):
         return target, country
     if "://" in target or target.startswith("apps.apple.com/"):
-        candidate = target if "://" in target else "https://" + target
+        candidate = target if "://" in target else f"https://{target}"
         try:
             validate_url(candidate)
         except ValueError:

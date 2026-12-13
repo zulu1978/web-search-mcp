@@ -78,6 +78,172 @@ def _sanitize_query(query: str) -> str:
     return "".join(ch for ch in query if ch >= " " or ch in "\t\n\r")
 
 
+# ─────────────────────────────────────────────────────────────
+# Pure logic functions (extracted for testability)
+# ─────────────────────────────────────────────────────────────
+
+
+def build_search_query(query: str, from_date: str | None) -> str:
+    """Build the search query with optional date filter.
+
+    Pure function - no I/O, no side effects.
+    """
+    if from_date:
+        return f"{query} since:{from_date}"
+    return query
+
+
+def select_backend() -> str:
+    """Select the search backend based on available credentials.
+
+    Pure function - reads env but has no side effects.
+    Returns 'xquik' or 'bird'.
+    """
+    if _xquik_api_key():
+        return "xquik"
+    return "bird"
+
+
+def parse_tweet_date(created_at: str) -> str | None:
+    """Parse tweet creation date to YYYY-MM-DD string.
+
+    Pure function - no I/O, no side effects.
+    """
+    if not created_at:
+        return None
+    try:
+        if len(created_at) > 10 and created_at[10] == "T":
+            dt = datetime.fromisoformat(created_at)
+        else:
+            dt = datetime.strptime(created_at, "%a %b %d %H:%M:%S %z %Y")
+        return dt.strftime("%Y-%m-%d")
+    except (ValueError, TypeError):
+        return None
+
+
+def extract_tweet_url(tweet: dict[str, Any], screen_name: str) -> str | None:
+    """Extract or construct a tweet URL from available fields.
+
+    Pure function - no I/O, no side effects.
+    """
+    url = tweet.get("permanent_url") or tweet.get("url", "")
+    if not url and tweet.get("id") and screen_name:
+        url = f"https://x.com/{screen_name}/status/{tweet['id']}"
+    return url or None
+
+
+def normalize_engagement(tweet: dict[str, Any]) -> dict[str, int]:
+    """Extract engagement metrics from a tweet dict.
+
+    Pure function - no I/O, no side effects.
+    """
+    engagement = {
+        "likes": _safe_int(
+            tweet.get("likeCount") or tweet.get("like_count") or tweet.get("favorite_count"),
+        ),
+        "retweets": _safe_int(tweet.get("retweetCount") or tweet.get("retweet_count")),
+        "replies": _safe_int(tweet.get("replyCount") or tweet.get("reply_count")),
+        "quotes": _safe_int(tweet.get("quoteCount") or tweet.get("quote_count")),
+        "views": _safe_int(tweet.get("viewCount") or tweet.get("view_count")),
+        "bookmarks": _safe_int(tweet.get("bookmarkCount") or tweet.get("bookmark_count")),
+    }
+    return {k: v for k, v in engagement.items() if v is not None}
+
+
+def extract_tweet_text(tweet: dict[str, Any]) -> str:
+    """Extract and truncate tweet text.
+
+    Pure function - no I/O, no side effects.
+    """
+    return str(
+        tweet.get("text")
+        or tweet.get("full_text")
+        or tweet.get("fullText")
+        or tweet.get("content")
+        or "",
+    ).strip()[:500]
+
+
+def get_first_string(*values: Any) -> str:
+    """Return the first non-empty string from a candidate list.
+
+    Pure function - no I/O, no side effects.
+    """
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def get_dict_or_empty(value: Any) -> dict[str, Any]:
+    """Return dict values as-is and coerce all other values to an empty dict.
+
+    Pure function - no I/O, no side effects.
+    """
+    if isinstance(value, dict):
+        return value
+    return {}
+
+
+def parse_tweet_item(tweet: Any, index: int, query: str) -> TweetItem | None:
+    """Parse a single tweet dict into a normalized item.
+
+    Pure function - no I/O, no side effects.
+    """
+    if not isinstance(tweet, dict):
+        return None
+
+    author = get_dict_or_empty(tweet.get("author") or tweet.get("user"))
+    screen_name = get_first_string(
+        author.get("username"),
+        author.get("screen_name"),
+        tweet.get("author_handle"),
+        tweet.get("authorUsername"),
+        tweet.get("author_screen_name"),
+    )
+
+    url = extract_tweet_url(tweet, screen_name)
+    if not url:
+        return None
+
+    date = parse_tweet_date(
+        tweet.get("createdAt")
+        or tweet.get("created_at")
+        or tweet.get("publishedAt")
+        or tweet.get("published_at")
+        or "",
+    )
+    author_handle = screen_name
+    engagement = normalize_engagement(tweet)
+    text = extract_tweet_text(tweet)
+
+    return cast(
+        "TweetItem",
+        {
+            "id": f"X{index + 1}",
+            "text": text,
+            "url": url,
+            "author_handle": author_handle.lstrip("@"),
+            "date": date,
+            "engagement": engagement,
+        },
+    )
+
+
+def filter_and_cap_results(parsed: list[TweetItem], depth: Depth) -> list[TweetItem]:
+    """Filter and cap results to depth limit.
+
+    Pure function - no I/O, no side effects.
+    """
+    cap = DEPTH_CONFIG.get(depth, DEPTH_CONFIG["default"])
+    return parsed[:cap]
+
+
+# ─────────────────────────────────────────────────────────────
+# Effect functions (I/O operations)
+# ─────────────────────────────────────────────────────────────
+
+
 def _run_bird_search(query: str, count: int, timeout: int) -> dict[str, Any]:
     """Run a single bird-search subprocess and return parsed JSON."""
     cmd = [
@@ -305,6 +471,15 @@ def _safe_int(val: Any) -> int | None:
         return None
 
 
+# Legacy aliases for backward compatibility (can be removed later)
+_dict_or_empty = get_dict_or_empty
+_first_string = get_first_string
+_extract_tweet_url = extract_tweet_url
+_extract_tweet_engagement = normalize_engagement
+_extract_tweet_text = extract_tweet_text
+_parse_item = parse_tweet_item
+
+
 def search_x(
     query: str,
     from_date: str | None = None,
@@ -324,14 +499,16 @@ def search_x(
     count = DEPTH_CONFIG.get(depth, DEPTH_CONFIG["default"])
     timeout = _TIMEOUT_SECS.get(depth, _TIMEOUT_SECS["default"])
 
-    # Build query with date filter
-    search_query = query
-    if from_date:
-        search_query = f"{query} since:{from_date}"
+    # Build query with date filter (pure)
+    search_query = build_search_query(query, from_date)
 
     logger.info("X searching '%s' (depth=%s, count=%d)", query, depth, count)
 
-    if _xquik_api_key():
+    # Select backend (pure)
+    backend = select_backend()
+
+    # Run search (effect)
+    if backend == "xquik":
         response = _run_xquik_search(search_query, count, timeout)
     else:
         if not is_available():
@@ -364,15 +541,18 @@ def search_x(
     if not isinstance(items, list):
         items = []
 
-    # Parse items
+    # Parse items (pure)
     parsed = []
     for i, tweet in enumerate(items):
-        item = _parse_item(tweet, i, query)
+        item = parse_tweet_item(tweet, i, query)
         if item:
             parsed.append(item)
 
+    # Filter and cap (pure)
+    parsed = filter_and_cap_results(parsed, depth)
+
     logger.info("X search returned %d items", len(parsed))
-    return parsed[: DEPTH_CONFIG.get(depth, DEPTH_CONFIG["default"])]
+    return parsed
 
 
 def format_x_markdown(items: list[TweetItem], query: str) -> str:

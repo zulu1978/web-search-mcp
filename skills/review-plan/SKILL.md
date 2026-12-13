@@ -30,7 +30,7 @@ All tools come from the OmniSearch MCP server. Use the bare tool names below; th
 | A specific LinkedIn post or profile         | `read_linkedin_post`, `read_linkedin_profile`                                                                      | Public pages; no cookies                                                                                        |
 | An app listing or its reviews               | `search_appstore`, `read_appstore`                                                                                 | App Store listings + customer reviews via public iTunes feeds                                                   |
 
-Not useful for review: `search_digg`, `search_techmeme`, `search_polymarket`, `rerank_results`.
+Not useful for review: `search_digg`, `search_techmeme`, `search_polymarket`.
 
 ## Procedure
 

@@ -17,7 +17,6 @@ from .._config import DEPTH_LIMITS as _ALL_DEPTH_LIMITS
 from .._models import ErrorResponse, SearchResponse, items_to_search_response
 from .._models.types import Depth, ResponseFormat
 from .._utils import format_results_markdown, time_range_to_date_window, token_overlap_relevance
-from ._cli import _log as _cli_log
 from ._cli import is_available, run_cli
 
 logger = logging.getLogger(__name__)
@@ -33,7 +32,7 @@ POSTS_TIMEOUT = 15
 
 
 def _log(msg: str) -> None:
-    _cli_log(logger, _PREFIX, msg)
+    logger.debug(f"[{_PREFIX}] {msg}")
 
 
 def _today() -> datetime:

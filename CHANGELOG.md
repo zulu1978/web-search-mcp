@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] - 2026-12-13
+
+### Added
+- **Pure-function test coverage**: 86 new tests across `tests/test_x_pure.py`, `tests/test_monid_reddit_pure.py`, `tests/test_cli_pure.py` (full suite now 546).
+
+### Changed
+- **Function-first refactor**: separated pure logic from I/O in `search_x` (`social/x.py`, 10 pure functions), `_post_run` (`sources/monid_reddit.py`, 4), `run_cli` (`tools/_cli.py`, 3, plus backward-compatible `coerce_list` alias). Behavior-preserving.
+- **Codebase cleanup**: purged stale `rerank_results` references from `CLAUDE.md` and in-repo skills (`skills/debug`, `skills/research`, `skills/review-plan`).
+- **Modernization**: E501 line-length fixes in `server.py`; string-concat → f-string in `reddit.py`/`appstore.py`; inlined `_cli_log` in `digg.py`/`techmeme.py`; removed dead code after early return in `search_linkedin` and duplicate `Literal` import.
+
 ## [0.12.0] - 2026-12-13
 
 ### Added

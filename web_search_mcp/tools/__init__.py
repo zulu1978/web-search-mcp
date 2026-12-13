@@ -1,4 +1,4 @@
-"""Reference tools: arXiv, Wikipedia, Digg AI 1000, Polymarket, Techmeme."""
+"""Reference tools: arXiv, Wikipedia."""
 
 from .arxiv import arxiv_search_tool
 from .wikipedia import wikipedia_search_tool

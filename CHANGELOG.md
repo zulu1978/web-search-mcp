@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-13
+
+### Added
+- **Structured Tool Output**: All 25 tools now return `ToolResult` with both human-readable markdown content and structured JSON (`structured_content`) plus runtime metadata (`meta`). Enables LLMs to consume typed data directly.
+- **Response Caching Middleware**: 5-minute TTL caching for search tool results (`CallToolSettings`), 1-minute for `list_tools` (`ListToolsSettings`). Reduces duplicate API calls to DDG, Exa, GitHub, X, etc.
+- **Observability Middleware Stack**: `ErrorHandlingMiddleware` (with tracebacks), `TimingMiddleware`, `LoggingMiddleware`, `RateLimitingMiddleware` (30 req/s).
+- **Background Tasks Support**: Optional `fastmcp[tasks]` dependency with `TasksExtension` registered. Ready for async tools requiring long-running execution (returns task handles immediately).
+
+### Changed
+- **FastMCP upgraded**: 2.14.4 → 4.2.9 (breaking migration handled: removed internal `_tool_manager` access, updated to `list_tools()` API).
+- **Middleware order standardized**: Error handling → Rate limiting → Timing → Logging → Caching (inbound first).
+
+### Fixed
+- **Test compatibility**: Updated `test_tools_companion_read.py` to use FastMCP 4's public `list_tools()` method instead of removed `_tool_manager` internal attribute.
+
 ## [0.11.8] - 2026-12-12
 
 ### Changed

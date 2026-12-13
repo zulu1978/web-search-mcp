@@ -9,14 +9,33 @@ from __future__ import annotations
 
 import importlib
 import logging
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from fastmcp import FastMCP
+from fastmcp.server.middleware.caching import (
+    CallToolSettings,
+    ListToolsSettings,
+    ResponseCachingMiddleware,
+)
+from fastmcp.server.middleware.error_handling import ErrorHandlingMiddleware
+from fastmcp.server.middleware.logging import LoggingMiddleware
+from fastmcp.server.middleware.rate_limiting import RateLimitingMiddleware
+from fastmcp.server.middleware.timing import TimingMiddleware
+from fastmcp.tools import ToolResult
+from mcp.types import TextContent
+
+# Optional: TasksExtension for background execution (requires fastmcp[tasks])
+try:
+    from fastmcp_tasks import TasksExtension  # type: ignore[import-not-found]
+
+    TASKS_AVAILABLE = True
+except ImportError:
+    TASKS_AVAILABLE = False
 
 from ._config.limits import DEPTH_LIMITS
 
 # Lazy imports - heavy dependencies loaded on first use
-from ._models import ErrorResponse, FetchOutputFormat, PageResponse, SearchRequest, SearchResponse
+from ._models import ErrorResponse, FetchOutputFormat, SearchRequest, SearchResponse
 from ._models.types import Depth, ResponseFormat
 from ._utils import format_error
 
@@ -45,6 +64,48 @@ _logger.setLevel(logging.DEBUG)
 mcp = FastMCP("OmniSearch")
 
 # ─────────────────────────────────────────────────────────────
+# Middleware stack (order matters: inbound first)
+# ─────────────────────────────────────────────────────────────
+mcp.add_middleware(ErrorHandlingMiddleware(include_traceback=True, transform_errors=False))
+mcp.add_middleware(RateLimitingMiddleware(max_requests_per_second=30))
+mcp.add_middleware(TimingMiddleware())
+mcp.add_middleware(LoggingMiddleware())
+mcp.add_middleware(
+    ResponseCachingMiddleware(
+        call_tool_settings=CallToolSettings(
+            ttl=300,  # 5 minutes for search tool results
+            included_tools=[
+                "search_web",
+                "fetch_page",
+                "search_hackernews",
+                "search_github",
+                "fetch_github_comments",
+                "fetch_github_thread",
+                "search_x",
+                "search_linkedin",
+                "search_arxiv",
+                "search_wikipedia",
+                "search_digg",
+                "search_techmeme",
+                "search_polymarket",
+                "search_reddit",
+                "search_appstore",
+            ],
+        ),
+        list_tools_settings=ListToolsSettings(ttl=60),
+    )
+)
+
+# ─────────────────────────────────────────────────────────────
+# Optional: Background tasks for long-running operations (requires async functions)
+# ─────────────────────────────────────────────────────────────
+if TASKS_AVAILABLE:
+    mcp.add_extension(TasksExtension())
+    _logger.info("TasksExtension registered - background tasks available for async tools")
+else:
+    _logger.debug("fastmcp[tasks] not installed - background tasks unavailable")
+
+# ─────────────────────────────────────────────────────────────
 # DuckDuckGo tools — fast, free, raw data
 # Best for: quick lookups, high-volume searches, pagination
 # ─────────────────────────────────────────────────────────────
@@ -69,7 +130,7 @@ def search_web(
     domain: str | None = None,
     response_format: ResponseFormat = "markdown",
     provider: Literal["auto", "ddg", "exa"] = "auto",
-) -> str | SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Search the web via DuckDuckGo or Exa — fast, free, returns structured results.
 
     Role: Discovery. Use this as your first-pass search for broad coverage.
@@ -89,9 +150,10 @@ def search_web(
             DuckDuckGo first, falls back to Exa if DDG returns an error.
 
     Returns:
-        str: Markdown-formatted search results (when response_format="markdown")
-        SearchResponse: Raw search results (when response_format="json")
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted search results (human-readable)
+        - structured_content: SearchResponse model dump (structured data)
+        - meta: Provider used, latency info
 
     Examples:
         - "Latest NVIDIA H200 benchmarks"
@@ -142,17 +204,48 @@ def search_web(
                 _logger.info("DDG returned no results for %r; falling back to Exa", query)
                 result = _run_exa()
 
-        if response_format == "markdown":
-            return _lazy_import("web_search_mcp.search.ddg", "format_search_results_markdown")(
-                result
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"provider": provider, "success": False},
+                is_error=True,
             )
-        return result
+
+        markdown_content = _lazy_import(
+            "web_search_mcp.search.ddg", "format_search_results_markdown"
+        )(result)
+        provider_used = (
+            "ddg"
+            if provider == "ddg" or (provider == "auto" and result.total_results > 0)
+            else "exa"
+        )
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={
+                "provider": provider_used,
+                "success": True,
+                "total_results": result.total_results,
+            },
+        )
     except Exception as e:
         _logger.exception("Search failed")
-        return format_error(
+        error_resp = format_error(
             "Search failed",
             f"{e}. Try reducing max_results, switching search_type, "
             "or using a more specific query.",
+        )
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"provider": provider, "success": False},
+            is_error=True,
         )
 
 
@@ -174,7 +267,7 @@ def fetch_page(
     deduplicate: bool = True,
     max_length: int = 15000,
     timeout: int = 30,
-) -> PageResponse | ErrorResponse:
+) -> ToolResult:
     """Extract clean text content from a URL.
 
     Role: Content retrieval. Use this after search_web to read the full
@@ -193,8 +286,10 @@ def fetch_page(
             Exa fallback uses the SDK's own timeout)
 
     Returns:
-        PageResponse: Extracted content and metadata
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Extracted text content
+        - structured_content: PageResponse model dump
+        - meta: URL, content length, format used
 
     Examples:
         - "https://docs.python.org/3/library/asyncio.html"
@@ -207,7 +302,7 @@ def fetch_page(
         - No readable text found: Returns error (e.g. image-only pages)
 
     """
-    return _lazy_import("web_search_mcp.search.ddg", "fetch_page")(
+    result = _lazy_import("web_search_mcp.search.ddg", "fetch_page")(
         url=url,
         output_format=output_format,
         include_metadata=include_metadata,
@@ -215,6 +310,21 @@ def fetch_page(
         deduplicate=deduplicate,
         max_length=max_length,
         timeout=timeout,
+    )
+
+    if isinstance(result, ErrorResponse):
+        return ToolResult(
+            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
+            structured_content={"error": result.error, "details": result.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
+
+    content_text = result.content if result.content else ""
+    return ToolResult(
+        content=[TextContent(type="text", text=content_text)],
+        structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+        meta={"url": url, "length": result.length, "format": output_format, "success": True},
     )
 
 
@@ -240,7 +350,7 @@ def search_linkedin(
     content_type: Literal["all", "people", "companies", "posts", "articles", "jobs"] = "all",
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
-) -> str | SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Search LinkedIn via DuckDuckGo + Jina Reader — free, no API key needed.
 
     Role: Professional discovery. Use this to find people, companies, jobs,
@@ -255,9 +365,10 @@ def search_linkedin(
         response_format: Output format ('json' or 'markdown')
 
     Returns:
-        str: Markdown-formatted LinkedIn results (when response_format="markdown")
-        SearchResponse: Raw structured results (when response_format="json")
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted LinkedIn results
+        - structured_content: SearchResponse model dump
+        - meta: Content type, depth, result count
 
     Examples:
         - "software engineer machine learning" — find ML engineers
@@ -271,12 +382,35 @@ def search_linkedin(
         - Empty results: Broaden query or try different content_type
 
     """
-    return _lazy_import("web_search_mcp.social.linkedin", "linkedin_search_tool")(
+    result = _lazy_import("web_search_mcp.social.linkedin", "linkedin_search_tool")(
         query=query,
         max_results=max_results,
         content_type=content_type,
         depth=depth,
         response_format=response_format,
+    )
+
+    if isinstance(result, ErrorResponse):
+        return ToolResult(
+            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
+            structured_content={"error": result.error, "details": result.details},
+            meta={"query": query, "content_type": content_type, "depth": depth, "success": False},
+            is_error=True,
+        )
+
+    if response_format == "markdown":
+        markdown_content = result
+        structured = None
+    else:
+        markdown_content = _lazy_import(
+            "web_search_mcp.social.linkedin", "format_search_results_markdown"
+        )(result)
+        structured = result.model_dump() if hasattr(result, "model_dump") else result
+
+    return ToolResult(
+        content=[TextContent(type="text", text=markdown_content)],
+        structured_content=structured,
+        meta={"query": query, "content_type": content_type, "depth": depth, "success": True},
     )
 
 
@@ -303,7 +437,7 @@ def search_hackernews(
     from_date: str | None = None,
     to_date: str | None = None,
     response_format: ResponseFormat = "markdown",
-) -> str | list[dict[str, Any]] | ErrorResponse:
+) -> ToolResult:
     """Search Hacker News via Algolia API — free, no API key needed.
 
     Role: Tech discourse. Use this for developer news, startup discussions,
@@ -319,9 +453,10 @@ def search_hackernews(
         response_format: Output format ('json' or 'markdown')
 
     Returns:
-        str: Markdown-formatted results (when response_format="markdown")
-        list: Hacker News stories with engagement scores and optional comments
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted HN results
+        - structured_content: List of enriched HN items
+        - meta: Query, depth, date range, result count
 
     Examples:
         - "What are people saying about the new Claude models"
@@ -333,7 +468,15 @@ def search_hackernews(
 
     """
     if not query or not query.strip():
-        return format_error("Query cannot be empty")
+        error_resp = format_error("Query cannot be empty")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
     try:
         hn_results = _lazy_import("web_search_mcp.social.hackernews", "search_hackernews")(
@@ -342,14 +485,41 @@ def search_hackernews(
         items = _lazy_import("web_search_mcp.social.hackernews", "enrich_top_stories")(
             hn_results, depth=depth
         )
+
         if response_format == "markdown":
-            return _lazy_import("web_search_mcp.social.hackernews", "format_hackernews_markdown")(
-                items, query
-            )
-        return items
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.hackernews", "format_hackernews_markdown"
+            )(items, query)
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.hackernews", "format_hackernews_markdown"
+            )(items, query)
+            structured = items
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={
+                "query": query,
+                "depth": depth,
+                "from_date": from_date,
+                "to_date": to_date,
+                "result_count": len(items),
+                "success": True,
+            },
+        )
     except Exception as e:
         _logger.exception("Hacker News search failed")
-        return format_error(f"Hacker News search failed: {e}")
+        error_resp = format_error(f"Hacker News search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -372,7 +542,7 @@ def search_arxiv(
     query: str,
     max_results: int = 10,
     sort_by: SortCriterion = "relevance",
-) -> str | ErrorResponse:
+) -> ToolResult:
     """Search arXiv for academic papers — free, no API key needed.
 
     Role: Academic research. Use this to find papers by keyword, author,
@@ -393,9 +563,10 @@ def search_arxiv(
         sort_by: Sort criterion ('relevance', 'submitted_date', 'updated_date')
 
     Returns:
-        str: Markdown-formatted list of papers with title, authors, date,
-             categories, and abstract excerpt.
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted paper list
+        - structured_content: Raw search result
+        - meta: Query, sort_by, result count
 
     Examples:
         - "quantum computing error correction"
@@ -407,8 +578,22 @@ def search_arxiv(
         - arXiv API down: arXiv periodically has maintenance. Try again later.
 
     """
-    return _lazy_import("web_search_mcp.tools.arxiv", "arxiv_search_tool")(
+    result = _lazy_import("web_search_mcp.tools.arxiv", "arxiv_search_tool")(
         query=query, max_results=max_results, sort_by=sort_by
+    )
+
+    if isinstance(result, ErrorResponse):
+        return ToolResult(
+            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
+            structured_content={"error": result.error, "details": result.details},
+            meta={"query": query, "sort_by": sort_by, "success": False},
+            is_error=True,
+        )
+
+    return ToolResult(
+        content=[TextContent(type="text", text=result)],
+        structured_content=result,
+        meta={"query": query, "sort_by": sort_by, "max_results": max_results, "success": True},
     )
 
 
@@ -431,7 +616,7 @@ def search_arxiv(
 def search_wikipedia(
     query: str,
     max_results: int = 5,
-) -> str | ErrorResponse:
+) -> ToolResult:
     """Search Wikipedia and return the top article with full text + related results.
 
     Searches Wikipedia via the MediaWiki API, fetches the top article's full
@@ -443,8 +628,10 @@ def search_wikipedia(
         max_results: Max results to show (default 5, max 20)
 
     Returns:
-        str: Markdown-formatted article content with related links.
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted article content
+        - structured_content: Raw search result
+        - meta: Query, max_results, success status
 
     Examples:
         - "Python programming language"
@@ -458,12 +645,36 @@ def search_wikipedia(
 
     """
     try:
-        return _lazy_import("web_search_mcp.tools.wikipedia", "wikipedia_search_tool")(
+        result = _lazy_import("web_search_mcp.tools.wikipedia", "wikipedia_search_tool")(
             query, max_results=max_results
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"query": query, "max_results": max_results, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[TextContent(type="text", text=result)],
+            structured_content=result,
+            meta={"query": query, "max_results": max_results, "success": True},
         )
     except Exception as e:
         _logger.exception("Wikipedia search failed")
-        return format_error(f"Wikipedia search failed: {e}")
+        error_resp = format_error(f"Wikipedia search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -488,7 +699,7 @@ def search_github(
     depth: Depth = "default",
     token: str | None = None,
     response_format: ResponseFormat = "markdown",
-) -> str | list[dict[str, Any]] | ErrorResponse:
+) -> ToolResult:
     """Search GitHub Issues and PRs via the GitHub Search API.
 
     Role: Code & issues. Use this for bug discussions, feature requests,
@@ -506,9 +717,10 @@ def search_github(
         response_format: Output format ('json' or 'markdown')
 
     Returns:
-        str: Markdown-formatted results (when response_format="markdown")
-        list: GitHub issues/PRs with reactions, labels, and optional comments
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted GitHub results
+        - structured_content: List of enriched GitHub items
+        - meta: Query, depth, token status, result count
 
     Examples:
         - "uv package manager" — find top-voted issues
@@ -523,7 +735,15 @@ def search_github(
 
     """
     if not query or not query.strip():
-        return format_error("Query cannot be empty")
+        error_resp = format_error("Query cannot be empty")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
     try:
         items = _lazy_import("web_search_mcp.social.github", "search_github")(
@@ -532,14 +752,40 @@ def search_github(
         items = _lazy_import("web_search_mcp.social.github", "enrich_with_comments")(
             items, depth=depth, token=token
         )
+
         if response_format == "markdown":
-            return _lazy_import("web_search_mcp.social.github", "format_github_markdown")(
-                items, query
-            )
-        return items
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.github", "format_github_markdown"
+            )(items, query)
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.github", "format_github_markdown"
+            )(items, query)
+            structured = items
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={
+                "query": query,
+                "depth": depth,
+                "has_token": token is not None,
+                "result_count": len(items),
+                "success": True,
+            },
+        )
     except Exception as e:
         _logger.exception("GitHub search failed")
-        return format_error(f"GitHub search failed: {e}")
+        error_resp = format_error(f"GitHub search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -564,7 +810,7 @@ def fetch_github_comments(
     max_comments: int = 30,
     token: str | None = None,
     response_format: ResponseFormat = "markdown",
-) -> str | list[dict[str, Any]] | ErrorResponse:
+) -> ToolResult:
     """Fetch comments on a GitHub Issue or Pull Request, ranked by reactions.
 
     Role: Code & issues. Use this to read the discussion on a specific issue/PR
@@ -579,9 +825,10 @@ def fetch_github_comments(
         response_format: Output format ('json' or 'markdown')
 
     Returns:
-        str: Markdown-formatted comments (when response_format="markdown")
-        list: Comments with author, date, reaction score, excerpt, permalink
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted comments
+        - structured_content: List of comment dicts
+        - meta: URL, max_comments, result count
 
     Examples:
         - https://github.com/astral-sh/uv/issues/1
@@ -596,14 +843,39 @@ def fetch_github_comments(
         comments = _lazy_import("web_search_mcp.social.github", "fetch_github_comments_impl")(
             url, max_comments=max_comments, token=token
         )
+
         if response_format == "markdown":
-            return _lazy_import("web_search_mcp.social.github", "format_comments_markdown")(
-                comments, url
-            )
-        return comments
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.github", "format_comments_markdown"
+            )(comments, url)
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.social.github", "format_comments_markdown"
+            )(comments, url)
+            structured = comments
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={
+                "url": url,
+                "max_comments": max_comments,
+                "result_count": len(comments),
+                "success": True,
+            },
+        )
     except Exception as e:
         _logger.exception("fetch_github_comments failed")
-        return format_error(f"Failed to fetch comments: {e}")
+        error_resp = format_error(f"Failed to fetch comments: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -616,7 +888,7 @@ def fetch_github_comments(
         "openWorldHint": True,
     },
 )
-def fetch_github_thread(url: str) -> str | ErrorResponse:
+def fetch_github_thread(url: str) -> ToolResult:
     """Fetch a GitHub Issue or Pull Request body + metadata as Markdown.
 
     Parses the URL, fetches the issue/PR body, state, author, and reactions via
@@ -628,7 +900,10 @@ def fetch_github_thread(url: str) -> str | ErrorResponse:
              (e.g. https://github.com/owner/repo/issues/123)
 
     Returns:
-        str: Markdown-formatted issue/PR body with header and reaction bar.
+        ToolResult with:
+        - content: Markdown-formatted issue/PR thread
+        - structured_content: Raw thread data
+        - meta: URL, success status
 
     Examples:
         - https://github.com/astral-sh/uv/issues/1
@@ -641,10 +916,34 @@ def fetch_github_thread(url: str) -> str | ErrorResponse:
 
     """
     try:
-        return _lazy_import("web_search_mcp.social.github", "fetch_github_thread_impl")(url)
+        result = _lazy_import("web_search_mcp.social.github", "fetch_github_thread_impl")(url)
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[TextContent(type="text", text=result)],
+            structured_content=result,
+            meta={"url": url, "success": True},
+        )
     except Exception as e:
         _logger.exception("fetch_github_thread failed")
-        return format_error(f"Failed to fetch thread: {e}")
+        error_resp = format_error(f"Failed to fetch thread: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -669,7 +968,7 @@ def search_x(
     max_results: int = 30,
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
-) -> str | list[dict[str, Any]] | ErrorResponse:
+) -> ToolResult:
     """Search X/Twitter via Xquik API or vendored Bird CLI.
 
     Role: Real-time discourse. Use this for breaking news, community
@@ -687,9 +986,10 @@ def search_x(
         response_format: Output format ('json' or 'markdown')
 
     Returns:
-        str: Markdown-formatted results (when response_format="markdown")
-        list: Tweets with text, url, author_handle, date, and engagement metrics
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted X results
+        - structured_content: List of tweet dicts
+        - meta: Query, from_date, depth, result count
 
     Examples:
         - "Claude Code" — find recent posts about Claude Code
@@ -706,12 +1006,40 @@ def search_x(
         items = _lazy_import("web_search_mcp.social.x", "search_x")(
             query=query, from_date=from_date, depth=depth
         )[:max_results]
+
         if response_format == "markdown":
-            return _lazy_import("web_search_mcp.social.x", "format_x_markdown")(items, query)
-        return cast("list[dict[str, Any]]", items)
+            markdown_content = _lazy_import("web_search_mcp.social.x", "format_x_markdown")(
+                items, query
+            )
+            structured = None
+        else:
+            markdown_content = _lazy_import("web_search_mcp.social.x", "format_x_markdown")(
+                items, query
+            )
+            structured = items
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={
+                "query": query,
+                "from_date": from_date,
+                "depth": depth,
+                "result_count": len(items),
+                "success": True,
+            },
+        )
     except Exception as e:
         _logger.exception("X search failed")
-        return format_error(f"X search failed: {e}")
+        error_resp = format_error(f"X search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -736,16 +1064,17 @@ def search_digg(
     time_range: str | None = None,
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
-) -> str | SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Search Digg AI 1000 — curated AI discourse clusters from ~1000 high-signal X accounts.
 
     Free, no API key needed. Requires digg-pp-cli on PATH (install via:
     npx -y @mvanhorn/printing-press-library install digg --cli-only)
 
     Returns:
-        str: Markdown-formatted clusters (when response_format="markdown")
-        SearchResponse: Structured results (when response_format="json")
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted clusters
+        - structured_content: SearchResponse model dump
+        - meta: Query, time_range, depth, result count
 
     Args:
         query: Search query string
@@ -766,16 +1095,49 @@ def search_digg(
 
     """
     try:
-        return _lazy_import("web_search_mcp.tools.digg", "digg_search_tool")(
+        result = _lazy_import("web_search_mcp.tools.digg", "digg_search_tool")(
             query=query,
             max_results=max_results,
             time_range=time_range,
             depth=depth,
             response_format=response_format,
         )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        if response_format == "markdown":
+            markdown_content = result
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.tools.digg", "format_search_results_markdown"
+            )(result)
+            structured = result.model_dump() if hasattr(result, "model_dump") else result
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
+        )
     except Exception as e:
         _logger.exception("Digg search failed")
-        return format_error(f"Digg search failed: {e}")
+        error_resp = format_error(f"Digg search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -800,16 +1162,17 @@ def search_techmeme(
     time_range: str | None = None,
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
-) -> str | SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Search Techmeme — editorial tech news from live archive (2005+).
 
     Free, no API key needed. Requires techmeme-pp-cli on PATH (install via:
     npx -y @mvanhorn/printing-press-library install techmeme --cli-only)
 
     Returns:
-        str: Markdown-formatted headlines (when response_format="markdown")
-        SearchResponse: Structured results (when response_format="json")
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted headlines
+        - structured_content: SearchResponse model dump
+        - meta: Query, time_range, depth, result count
 
     Args:
         query: Search query string
@@ -830,16 +1193,49 @@ def search_techmeme(
 
     """
     try:
-        return _lazy_import("web_search_mcp.tools.techmeme", "techmeme_search_tool")(
+        result = _lazy_import("web_search_mcp.tools.techmeme", "techmeme_search_tool")(
             query=query,
             max_results=max_results,
             time_range=time_range,
             depth=depth,
             response_format=response_format,
         )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        if response_format == "markdown":
+            markdown_content = result
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.tools.techmeme", "format_search_results_markdown"
+            )(result)
+            structured = result.model_dump() if hasattr(result, "model_dump") else result
+
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
+        )
     except Exception as e:
         _logger.exception("Techmeme search failed")
-        return format_error(f"Techmeme search failed: {e}")
+        error_resp = format_error(f"Techmeme search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ─────────────────────────────────────────────────────────────
@@ -864,15 +1260,16 @@ def search_polymarket(
     time_range: str | None = None,
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
-) -> str | SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Search Polymarket — prediction markets with real-money odds.
 
     Free, no API key needed. Uses public Gamma API (15K req/10s).
 
     Returns:
-        str: Markdown-formatted markets (when response_format="markdown")
-        SearchResponse: Structured results (when response_format="json")
-        ErrorResponse: Error response if applicable
+        ToolResult with:
+        - content: Markdown-formatted markets
+        - structured_content: SearchResponse model dump
+        - meta: Query, time_range, depth, result count
 
     Args:
         query: Search query string
@@ -892,71 +1289,49 @@ def search_polymarket(
 
     """
     try:
-        return _lazy_import("web_search_mcp.tools.polymarket", "polymarket_search_tool")(
+        result = _lazy_import("web_search_mcp.tools.polymarket", "polymarket_search_tool")(
             query=query,
             max_results=max_results,
             time_range=time_range,
             depth=depth,
             response_format=response_format,
         )
-    except Exception as e:
-        _logger.exception("Polymarket search failed")
-        return format_error(f"Polymarket search failed: {e}")
 
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
+                is_error=True,
+            )
 
-# ─────────────────────────────────────────────────────────────
-# Rerank tool — score and sort candidate texts against a query
-# Best for: post-search relevance refinement, LLM context prioritization
-# ─────────────────────────────────────────────────────────────
+        if response_format == "markdown":
+            markdown_content = result
+            structured = None
+        else:
+            markdown_content = _lazy_import(
+                "web_search_mcp.tools.polymarket", "format_search_results_markdown"
+            )(result)
+            structured = result.model_dump() if hasattr(result, "model_dump") else result
 
-
-@mcp.tool(
-    name="rerank_results",
-    annotations={
-        "title": "Rerank candidate texts against a query",
-        "readOnlyHint": True,
-        "destructiveHint": False,
-        "idempotentHint": True,
-        "openWorldHint": False,
-    },
-)
-def rerank_results(
-    query: str,
-    documents: list[str],
-    top_n: int | None = None,
-) -> str | list[dict[str, Any]] | ErrorResponse:
-    """Rerank a list of candidate texts/documents against a query by relevance.
-
-    Uses token overlap scoring with length normalization to rank documents.
-    Returns sorted results with relevance scores and original indices.
-
-    Args:
-        query: The search query to rank against
-        documents: List of document strings to rank
-        top_n: Optional limit on number of results to return
-
-    Returns:
-        List of dicts with keys: "document" (str), "score" (float), "index" (int)
-        where index is the original position in the input list.
-        Sorted descending by score.
-
-    Examples:
-        - Rerank search snippets: query="python async",
-          documents=["python asyncio guide", "rust async", "python sync"]
-        - Top-3 rerank: top_n=3
-
-    Error Handling:
-        - Empty documents: Returns empty list
-        - Empty query: Returns all scores as 0.0
-        - top_n <= 0: Returns empty list
-
-    """
-    try:
-        return _lazy_import("web_search_mcp.tools.rerank", "rerank_documents")(
-            query=query, documents=documents, top_n=top_n
+        return ToolResult(
+            content=[TextContent(type="text", text=markdown_content)],
+            structured_content=structured,
+            meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
         )
     except Exception as e:
-        return format_error(f"Rerank failed: {e}")
+        _logger.exception("Polymarket search failed")
+        error_resp = format_error(f"Polymarket search failed: {e}")
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -975,7 +1350,7 @@ def rerank_results(
         "openWorldHint": True,
     },
 )
-def read_hackernews_thread(item: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_hackernews_thread(item: str, depth: Depth = "default") -> ToolResult:
     """Read a Hacker News thread: the story plus its comments (up to the depth cap), via Algolia.
 
     Args:
@@ -983,15 +1358,49 @@ def read_hackernews_thread(item: str, depth: Depth = "default") -> SearchRespons
         depth: How many comments to return (quick/default/deep).
 
     Returns:
-        A SearchResponse (story first, then comments), or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted thread
+        - structured_content: SearchResponse model dump
+        - meta: Item, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.hackernews", "read_hackernews_thread")(
+        result = _lazy_import("web_search_mcp.sources.hackernews", "read_hackernews_thread")(
             item=item, max_comments=DEPTH_LIMITS["hn_read"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"item": item, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.hackernews", "format_hackernews_thread_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"item": item, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_hackernews_thread failed")
-        return format_error("read_hackernews_thread failed", str(e))
+        error_resp = format_error("read_hackernews_thread failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"item": item, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1004,7 +1413,7 @@ def read_hackernews_thread(item: str, depth: Depth = "default") -> SearchRespons
         "openWorldHint": True,
     },
 )
-def read_reddit(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
     """Read a Reddit thread from the public Arctic Shift archive (no request goes to reddit.com).
 
     Args:
@@ -1012,15 +1421,49 @@ def read_reddit(url: str, depth: Depth = "default") -> SearchResponse | ErrorRes
         depth: How many comments to return (quick/default/deep).
 
     Returns:
-        A SearchResponse (post first, then comments), or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted thread
+        - structured_content: SearchResponse model dump
+        - meta: URL, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.reddit", "read_reddit")(
+        result = _lazy_import("web_search_mcp.sources.reddit", "read_reddit")(
             url=url, max_items=DEPTH_LIMITS["arctic_shift"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.reddit", "format_reddit_thread_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_reddit failed")
-        return format_error("read_reddit failed", str(e))
+        error_resp = format_error("read_reddit failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1033,21 +1476,51 @@ def read_reddit(url: str, depth: Depth = "default") -> SearchResponse | ErrorRes
         "openWorldHint": True,
     },
 )
-def read_linkedin_post(url: str) -> PageResponse | ErrorResponse:
+def read_linkedin_post(url: str) -> ToolResult:
     """Read a public LinkedIn post: its author, text, and comments. One HTTPS request, no cookies.
 
     Args:
         url: The public LinkedIn post URL.
 
     Returns:
-        A PageResponse with the post content/metadata, or an ErrorResponse
-        (a login wall is an error).
+        ToolResult with:
+        - content: Markdown-formatted post
+        - structured_content: PageResponse model dump
+        - meta: URL, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_post")(url=url)
+        result = _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_post")(url=url)
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text", text=result.content if hasattr(result, "content") else str(result)
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "success": True},
+        )
     except Exception as e:
         _logger.exception("read_linkedin_post failed")
-        return format_error("read_linkedin_post failed", str(e))
+        error_resp = format_error("read_linkedin_post failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1060,21 +1533,51 @@ def read_linkedin_post(url: str) -> PageResponse | ErrorResponse:
         "openWorldHint": True,
     },
 )
-def read_linkedin_profile(url: str) -> PageResponse | ErrorResponse:
+def read_linkedin_profile(url: str) -> ToolResult:
     """Read a public LinkedIn profile: name, company, location, followers. One request, no cookies.
 
     Args:
         url: The public LinkedIn profile URL.
 
     Returns:
-        A PageResponse with the profile content/metadata, or an ErrorResponse
-        (a login wall is an error).
+        ToolResult with:
+        - content: Markdown-formatted profile
+        - structured_content: PageResponse model dump
+        - meta: URL, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_profile")(url=url)
+        result = _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_profile")(url=url)
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text", text=result.content if hasattr(result, "content") else str(result)
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "success": True},
+        )
     except Exception as e:
         _logger.exception("read_linkedin_profile failed")
-        return format_error("read_linkedin_profile failed", str(e))
+        error_resp = format_error("read_linkedin_profile failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1087,7 +1590,7 @@ def read_linkedin_profile(url: str) -> PageResponse | ErrorResponse:
         "openWorldHint": True,
     },
 )
-def read_x_thread(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_x_thread(url: str, depth: Depth = "default") -> ToolResult:
     """Read an X (Twitter) self-thread via FxTwitter (no login).
 
     Args:
@@ -1095,15 +1598,49 @@ def read_x_thread(url: str, depth: Depth = "default") -> SearchResponse | ErrorR
         depth: How many posts to return (quick/default/deep).
 
     Returns:
-        A SearchResponse with the thread's posts, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted thread
+        - structured_content: SearchResponse model dump
+        - meta: URL, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.x", "read_x_thread")(
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_thread")(
             url=url, max_items=DEPTH_LIMITS["fxtwitter_read"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_thread_markdown")(
+                        result
+                    ),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_x_thread failed")
-        return format_error("read_x_thread failed", str(e))
+        error_resp = format_error("read_x_thread failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1116,7 +1653,7 @@ def read_x_thread(url: str, depth: Depth = "default") -> SearchResponse | ErrorR
         "openWorldHint": True,
     },
 )
-def read_x_replies(url: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_x_replies(url: str, depth: Depth = "default") -> ToolResult:
     """Read the replies to an X post via FxTwitter (no login).
 
     Args:
@@ -1124,15 +1661,49 @@ def read_x_replies(url: str, depth: Depth = "default") -> SearchResponse | Error
         depth: How many replies to return (quick/default/deep).
 
     Returns:
-        A SearchResponse with the replies, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted replies
+        - structured_content: SearchResponse model dump
+        - meta: URL, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.x", "read_x_replies")(
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_replies")(
             url=url, max_items=DEPTH_LIMITS["fxtwitter_read"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"url": url, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_replies_markdown")(
+                        result
+                    ),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_x_replies failed")
-        return format_error("read_x_replies failed", str(e))
+        error_resp = format_error("read_x_replies failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url": url, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1145,7 +1716,7 @@ def read_x_replies(url: str, depth: Depth = "default") -> SearchResponse | Error
         "openWorldHint": True,
     },
 )
-def read_x_timeline(handle: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_x_timeline(handle: str, depth: Depth = "default") -> ToolResult:
     """Read an X account's recent posts via FxTwitter (no login).
 
     Args:
@@ -1153,15 +1724,49 @@ def read_x_timeline(handle: str, depth: Depth = "default") -> SearchResponse | E
         depth: How many posts to return (quick/default/deep).
 
     Returns:
-        A SearchResponse with the account's recent posts, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted timeline
+        - structured_content: SearchResponse model dump
+        - meta: Handle, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.x", "read_x_timeline")(
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_timeline")(
             handle=handle, max_items=DEPTH_LIMITS["fxtwitter_read"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"handle": handle, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_timeline_markdown")(
+                        result
+                    ),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"handle": handle, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_x_timeline failed")
-        return format_error("read_x_timeline failed", str(e))
+        error_resp = format_error("read_x_timeline failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"handle": handle, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1174,9 +1779,7 @@ def read_x_timeline(handle: str, depth: Depth = "default") -> SearchResponse | E
         "openWorldHint": True,
     },
 )
-def search_appstore(
-    name: str, country: str = "us", depth: Depth = "default"
-) -> SearchResponse | ErrorResponse:
+def search_appstore(name: str, country: str = "us", depth: Depth = "default") -> ToolResult:
     """Search the Apple App Store for apps (Apple's public iTunes search API).
 
     Args:
@@ -1185,15 +1788,49 @@ def search_appstore(
         depth: How many apps to return (quick/default/deep).
 
     Returns:
-        A SearchResponse with the matching apps (title, id, url, rating), or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted app list
+        - structured_content: SearchResponse model dump
+        - meta: Name, country, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.appstore", "search_appstore")(
+        result = _lazy_import("web_search_mcp.sources.appstore", "search_appstore")(
             name=name, country=country, max_results=DEPTH_LIMITS["appstore"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"name": name, "country": country, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.appstore", "format_appstore_search_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"name": name, "country": country, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("search_appstore failed")
-        return format_error("search_appstore failed", str(e))
+        error_resp = format_error("search_appstore failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"name": name, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1208,7 +1845,7 @@ def search_appstore(
 )
 def read_appstore(
     url_or_id: str, country: str = "us", sort: str = "recent", depth: Depth = "default"
-) -> SearchResponse | ErrorResponse:
+) -> ToolResult:
     """Read an App Store listing (details and customer reviews) via Apple's public feeds.
 
     Args:
@@ -1218,18 +1855,64 @@ def read_appstore(
         depth: How many reviews to return (quick/default/deep).
 
     Returns:
-        A SearchResponse with the listing and reviews, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted listing and reviews
+        - structured_content: SearchResponse model dump
+        - meta: URL/ID, country, sort, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.appstore", "read_appstore")(
+        result = _lazy_import("web_search_mcp.sources.appstore", "read_appstore")(
             url_or_id=url_or_id,
             country=country,
             sort=sort,
             max_reviews=DEPTH_LIMITS["appstore"][depth],
         )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={
+                    "url_or_id": url_or_id,
+                    "country": country,
+                    "sort": sort,
+                    "depth": depth,
+                    "success": False,
+                },
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.appstore", "format_appstore_read_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={
+                "url_or_id": url_or_id,
+                "country": country,
+                "sort": sort,
+                "depth": depth,
+                "success": True,
+            },
+        )
     except Exception as e:
         _logger.exception("read_appstore failed")
-        return format_error("read_appstore failed", str(e))
+        error_resp = format_error("read_appstore failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"url_or_id": url_or_id, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1242,7 +1925,7 @@ def read_appstore(
         "openWorldHint": True,
     },
 )
-def search_reddit(query: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def search_reddit(query: str, depth: Depth = "default") -> ToolResult:
     """Search Reddit posts by keyword across every subreddit (Monid free API).
 
     Args:
@@ -1250,15 +1933,49 @@ def search_reddit(query: str, depth: Depth = "default") -> SearchResponse | Erro
         depth: How many posts to return (quick/default/deep; capped at 10).
 
     Returns:
-        A SearchResponse with the matching posts, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted posts
+        - structured_content: SearchResponse model dump
+        - meta: Query, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.monid_reddit", "search_reddit")(
+        result = _lazy_import("web_search_mcp.sources.monid_reddit", "search_reddit")(
             query=query, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"query": query, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_reddit", "format_reddit_search_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"query": query, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("search_reddit failed")
-        return format_error("search_reddit failed", str(e))
+        error_resp = format_error("search_reddit failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"query": query, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1271,9 +1988,7 @@ def search_reddit(query: str, depth: Depth = "default") -> SearchResponse | Erro
         "openWorldHint": True,
     },
 )
-def read_subreddit_posts(
-    subreddit: str, sort: str = "hot", depth: Depth = "default"
-) -> SearchResponse | ErrorResponse:
+def read_subreddit_posts(subreddit: str, sort: str = "hot", depth: Depth = "default") -> ToolResult:
     """Read a public subreddit's hot, new or top posts (Monid free API).
 
     Args:
@@ -1282,15 +1997,49 @@ def read_subreddit_posts(
         depth: How many posts to return (quick/default/deep; capped at 25).
 
     Returns:
-        A SearchResponse with the subreddit's posts, or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted posts
+        - structured_content: SearchResponse model dump
+        - meta: Subreddit, sort, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.monid_reddit", "read_subreddit_posts")(
+        result = _lazy_import("web_search_mcp.sources.monid_reddit", "read_subreddit_posts")(
             subreddit=subreddit, sort=sort, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"subreddit": subreddit, "sort": sort, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_reddit", "format_subreddit_posts_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"subreddit": subreddit, "sort": sort, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_subreddit_posts failed")
-        return format_error("read_subreddit_posts failed", str(e))
+        error_resp = format_error("read_subreddit_posts failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"subreddit": subreddit, "success": False},
+            is_error=True,
+        )
 
 
 @mcp.tool(
@@ -1303,7 +2052,7 @@ def read_subreddit_posts(
         "openWorldHint": True,
     },
 )
-def read_reddit_user(handle: str, depth: Depth = "default") -> SearchResponse | ErrorResponse:
+def read_reddit_user(handle: str, depth: Depth = "default") -> ToolResult:
     """Read a Reddit user's public profile (Monid free API).
 
     Args:
@@ -1311,15 +2060,49 @@ def read_reddit_user(handle: str, depth: Depth = "default") -> SearchResponse | 
         depth: Accepted for consistency; a user profile is a single item.
 
     Returns:
-        A SearchResponse with one result (the user), or an ErrorResponse.
+        ToolResult with:
+        - content: Markdown-formatted user profile
+        - structured_content: SearchResponse model dump
+        - meta: Handle, depth, success status
     """
     try:
-        return _lazy_import("web_search_mcp.sources.monid_reddit", "read_reddit_user")(
+        result = _lazy_import("web_search_mcp.sources.monid_reddit", "read_reddit_user")(
             handle=handle, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return ToolResult(
+                content=[
+                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
+                ],
+                structured_content={"error": result.error, "details": result.details},
+                meta={"handle": handle, "depth": depth, "success": False},
+                is_error=True,
+            )
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_reddit", "format_reddit_user_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"handle": handle, "depth": depth, "success": True},
         )
     except Exception as e:
         _logger.exception("read_reddit_user failed")
-        return format_error("read_reddit_user failed", str(e))
+        error_resp = format_error("read_reddit_user failed", str(e))
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+            ],
+            structured_content={"error": error_resp.error, "details": error_resp.details},
+            meta={"handle": handle, "success": False},
+            is_error=True,
+        )
 
 
 def main() -> None:

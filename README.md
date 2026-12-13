@@ -2,10 +2,12 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-[![FastMCP](https://img.shields.io/badge/FastMCP-2.0-orange)](https://github.com/jlowin/fastmcp)
+[![FastMCP](https://img.shields.io/badge/FastMCP-4.2-orange)](https://github.com/prefecthq/fastmcp)
 [![HOL Guard Scanner](https://img.shields.io/badge/HOL%20Guard-passing-00a67e)](https://github.com/hashgraph-online/hol-guard)
 
-A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
+A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
+
+**New in 0.12.0**: Structured `ToolResult` output (markdown + JSON + metadata), response caching middleware (5-min TTL), error/timing/logging/rate-limiting middleware stack, and optional background tasks via `fastmcp[tasks]`.
 
 ---
 
@@ -56,7 +58,6 @@ Companion read tools that go deeper than a search: search finds candidates, then
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `search_arxiv`     | Specialized search for academic papers with Lucene field prefixes (`au:`, `ti:`, `cat:`, `abs:`).                                                                                                                                                                   | Research papers, citations, literature reviews               |
 | `search_wikipedia` | Factual summaries and background research via the MediaWiki API.                                                                                                                                                                                                    | Factual summaries, background research, citations            |
-| `rerank_results`   | Rerank candidate texts against a query by relevance. Three backends: `token_overlap` (default, zero-dep), `flashrank` (neural ONNX cross-encoder), `hybrid` (blend). Supports metadata boosts (engagement/freshness/authority), deduplication, and chunk diversity. | Post-search relevance refinement, LLM context prioritization |
 
 ---
 
@@ -79,11 +80,9 @@ Companion read tools that go deeper than a search: search finds candidates, then
 
 ### Optional Python Extras
 
-| Extra          | Install Command                                 | Enables                                              |
-| -------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| `flashrank`    | `uv pip install 'web_search_mcp[flashrank]'`    | Neural reranking backend (~23MB ONNX, CPU, no torch) |
-| `transformers` | `uv pip install 'web_search_mcp[transformers]'` | sentence-transformers backend (requires torch)       |
-| `eval`         | `uv pip install 'web_search_mcp[eval]'`         | BM25/sklearn evaluation utilities                    |
+| Extra       | Install Command                            | Enables                                              |
+| ----------- | ------------------------------------------ | ---------------------------------------------------- |
+| `tasks`     | `uv pip install 'web_search_mcp[tasks]'`   | Background task execution for long-running tools     |
 
 ---
 
@@ -356,29 +355,6 @@ search_techmeme(query="AI funding", depth="deep")
 search_polymarket(query="US election 2024")
 search_polymarket(query="Fed rate cut")
 search_polymarket(query="AI breakthrough", depth="deep")  # expanded query search
-```
-
-### Result Refinement
-
-```python
-# Rerank search snippets to top 3 most relevant (default: token_overlap, zero-dep)
-rerank_results(
-    query="how to cancel asyncio tasks",
-    documents=["snippet1...", "snippet2...", "snippet3..."],
-    top_n=3,
-)
-
-# Neural reranking with FlashRank (uv pip install 'web_search_mcp[flashrank]')
-rerank_results(query="python async", documents=["..."], backend="flashrank")
-
-# Hybrid scoring with metadata boosts and deduplication
-rerank_results(
-    query="kubernetes networking",
-    documents=["..."],
-    backend="hybrid",
-    documents_meta=[{"engagement": 500, "freshness_days": 3, "authority": 0.9, "parent_id": "doc1"}],
-    top_n=5,
-)
 ```
 
 ---

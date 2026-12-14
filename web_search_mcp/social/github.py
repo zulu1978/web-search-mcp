@@ -15,6 +15,7 @@ import httpx
 from .._config import DEPTH_LIMITS as _ALL_DEPTH_LIMITS
 from .._config import ENRICH_LIMITS as _ALL_ENRICH_LIMITS
 from .._config import settings
+from .._models.responses import ErrorResponse
 from .._models.types import Depth
 from .._utils import compute_relevance, format_results_markdown, iso_to_date, truncate_content
 
@@ -530,16 +531,22 @@ def fetch_github_comments_impl(
     return _fetch_item_comments(url, token=resolved_token, max_comments=max_comments)
 
 
-def fetch_github_thread_impl(url: str) -> str:
+def fetch_github_thread_impl(url: str) -> str | ErrorResponse:
     """Fetch a GitHub Issue or PR body + metadata (no comments) as Markdown.
 
     Requires the gh CLI (installed and authenticated).
     """
     parsed = parse_github_url(url)
     if not _gh_available():
-        return _error_gh_not_installed()
+        return ErrorResponse(
+            error="usage",
+            details="`gh` is not installed. Install it from https://cli.github.com"
+        )
     if not _gh_authenticated():
-        return _error_gh_not_authenticated()
+        return ErrorResponse(
+            error="usage",
+            details="`gh` is not authenticated. Run `gh auth login`"
+        )
 
     kind = "pr" if parsed[3] == "pr" else "issue"
     owner, repo, number, _ = parsed
@@ -561,18 +568,16 @@ def fetch_github_thread_impl(url: str) -> str:
             timeout=15,
         )
         if result.returncode != 0:
-            return f"_Error: `gh {'pr' if kind == 'pr' else 'issue'} view` failed: {result.stderr}_"
+            return ErrorResponse(
+                error="not_found",
+                details=result.stderr
+            )
         data = json.loads(result.stdout)
     except (json.JSONDecodeError, subprocess.TimeoutExpired) as e:
-        return f"_Error: failed to parse gh output: {e}_"
+        return ErrorResponse(
+            error="upstream_error",
+            details=f"failed to parse gh output: {e}"
+        )
 
     md = render_issue_markdown(data, kind)
     return truncate_content(md, "GITHUB_ISSUE_MAX_CHARS")
-
-
-def _error_gh_not_installed() -> str:
-    return "_Error: `gh` is not installed. Install it from https://cli.github.com_"
-
-
-def _error_gh_not_authenticated() -> str:
-    return "_Error: `gh` is not authenticated. Run `gh auth login`_"

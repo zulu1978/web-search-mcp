@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.4] - 2026-12-14
+
+### Fixed
+- **`search_wikipedia` empty query returned success**: an empty `query` produced `_Error: Empty query._` with `success: true` — now returns `ErrorResponse(error="usage")` (`is_error=True`). Pinned by a regression test.
+- **`fetch_github_thread` nonexistent issue returned success**: a failed `gh view` surfaced `_Error: ...Could not resolve..._` with `success: true` — now returns `ErrorResponse(error="not_found")` (and `error="usage"` for missing/unauthorized `gh`). Pinned by a regression test.
+- **`search_polymarket` json-mode showed `Volume: $0`**: the markdown renderer read empty engagement in json mode; it now parses the real volume/liquidity/outcomes from the body, and `Liquidity` is included in the body builder. Pinned by 3 regression tests.
+- **`search_hackernews` silently ignored an invalid `from_date`/`to_date`**: a malformed date (or a half-specified range) was dropped, returning unfiltered results; it now raises `ValueError` and the server returns `ErrorResponse(error="usage")`. Pinned by 3 regression tests.
+- **`search_digg` json-mode showed `0 posts, 0 authors`**: the server rebuilt items with hardcoded empty `engagement`; added an optional `engagement` field to `SearchResult` (populated by `items_to_search_response`) and read it in the digg markdown branch. Pinned by 4 regression tests.
+
 ## [0.12.3] - 2026-12-14
 
 ### Fixed

@@ -167,7 +167,12 @@ def test_fetch_github_thread() -> None:
     # Test with nonexistent issue - should return ErrorResponse with error="not_found"
     result = fetch_github_thread_impl("https://github.com/owner/repo/issues/999999999")
     ok = isinstance(result, ErrorResponse) and result.error == "not_found"
-    _check("fetch_github_thread_not_found", ok, f"error={getattr(result, 'error', 'N/A')}", warn_if_fail=True)
+    _check(
+        "fetch_github_thread_not_found",
+        ok,
+        f"error={getattr(result, 'error', 'N/A')}",
+        warn_if_fail=True,
+    )
 
 
 def test_fetch_github_comments() -> None:

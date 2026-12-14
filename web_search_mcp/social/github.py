@@ -539,13 +539,11 @@ def fetch_github_thread_impl(url: str) -> str | ErrorResponse:
     parsed = parse_github_url(url)
     if not _gh_available():
         return ErrorResponse(
-            error="usage",
-            details="`gh` is not installed. Install it from https://cli.github.com"
+            error="usage", details="`gh` is not installed. Install it from https://cli.github.com"
         )
     if not _gh_authenticated():
         return ErrorResponse(
-            error="usage",
-            details="`gh` is not authenticated. Run `gh auth login`"
+            error="usage", details="`gh` is not authenticated. Run `gh auth login`"
         )
 
     kind = "pr" if parsed[3] == "pr" else "issue"
@@ -568,16 +566,10 @@ def fetch_github_thread_impl(url: str) -> str | ErrorResponse:
             timeout=15,
         )
         if result.returncode != 0:
-            return ErrorResponse(
-                error="not_found",
-                details=result.stderr
-            )
+            return ErrorResponse(error="not_found", details=result.stderr)
         data = json.loads(result.stdout)
     except (json.JSONDecodeError, subprocess.TimeoutExpired) as e:
-        return ErrorResponse(
-            error="upstream_error",
-            details=f"failed to parse gh output: {e}"
-        )
+        return ErrorResponse(error="upstream_error", details=f"failed to parse gh output: {e}")
 
     md = render_issue_markdown(data, kind)
     return truncate_content(md, "GITHUB_ISSUE_MAX_CHARS")

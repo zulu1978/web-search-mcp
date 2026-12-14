@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.2] - 2026-12-14
+
+### Fixed
+- **Restored missing source markdown formatters**: the 8 OmniSearch read/search tools (`read_x_thread`, `read_x_replies`, `read_x_timeline`, `read_hackernews_thread`, `search_appstore`, `read_appstore`, `read_subreddit_posts`, `read_reddit_user`) failed at format time with `no attribute format_*_markdown` because their source modules lacked the formatter. Added a shared `format_search_response_markdown` in `_utils/formatting.py` and module-level delegates in `sources/appstore.py`, `sources/hackernews.py`, `sources/monid_reddit.py`, `sources/reddit.py`, `sources/x.py`. Pinned by `tests/test_sources_formatters.py` (22 tests; suite now 568).
+
 ## [0.12.1] - 2026-12-13
 
 ### Added

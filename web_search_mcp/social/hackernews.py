@@ -67,6 +67,15 @@ def _title_matches_query(title: str, query: str) -> bool:
 # ─────────────────────────────────────────────────────────────
 
 
+def _validate_date(date_str: str) -> bool:
+    """Validate YYYY-MM-DD date format."""
+    try:
+        date_to_unix(date_str)
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
 def _build_search_params(
     query: str,
     from_date: str | None = None,
@@ -81,6 +90,10 @@ def _build_search_params(
         "hitsPerPage": str(count),
     }
     if from_date and to_date:
+        if not _validate_date(from_date):
+            raise ValueError(f"Invalid from_date format: '{from_date}'. Expected YYYY-MM-DD.")
+        if not _validate_date(to_date):
+            raise ValueError(f"Invalid to_date format: '{to_date}'. Expected YYYY-MM-DD.")
         from_ts = date_to_unix(from_date)
         to_ts = date_to_unix(to_date) + 86400
         params["numericFilters"] = f"created_at_i>{from_ts},created_at_i<{to_ts},points>2"

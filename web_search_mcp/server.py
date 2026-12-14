@@ -1196,7 +1196,7 @@ def search_digg(
                     "title": r.title,
                     "url": r.href or r.url,
                     "tldr": r.body,
-                    "engagement": {},
+                    "engagement": r.engagement or {},
                     "posts": [],
                 }
                 for r in result.results

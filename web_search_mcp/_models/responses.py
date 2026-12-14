@@ -24,6 +24,10 @@ class SearchResult(BaseModel):
     href: str | None = None
     url: str | None = None
     body: str | None = None
+    # Optional engagement metadata (e.g. volume/liquidity for polymarket,
+    # postCount/uniqueAuthors/rank for digg). Additive — defaults to None so
+    # existing tools that don't set it are unaffected.
+    engagement: dict[str, Any] | None = None
 
 
 class SearchResponse(BaseModel):
@@ -83,6 +87,7 @@ def items_to_search_response(
                 href=url,
                 url=url,
                 body=body,
+                engagement=item.get("engagement"),
             )
         )
 

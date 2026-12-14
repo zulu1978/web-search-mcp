@@ -460,14 +460,53 @@ def parse_polymarket_response(
 
 
 def format_polymarket_markdown(items: list[dict[str, Any]], query: str) -> str:
+    def _parse_body_for_engagement(body: str | None) -> tuple[float, float, list[str]]:
+        """Parse volume, liquidity, and outcomes from body string.
+
+        Body format: "Title Volume: $X,XXX Liquidity: $Y,YYY Outcomes: A, B, C"
+        """
+        if not body:
+            return 0.0, 0.0, []
+
+        vol = 0.0
+        liq = 0.0
+        outcomes: list[str] = []
+
+        # Parse Volume: $X,XXX
+        vol_match = re.search(r"Volume:\s*\$([\d,]+)", body)
+        if vol_match:
+            vol = float(vol_match.group(1).replace(",", ""))
+
+        # Parse Liquidity: $X,XXX
+        liq_match = re.search(r"Liquidity:\s*\$([\d,]+)", body)
+        if liq_match:
+            liq = float(liq_match.group(1).replace(",", ""))
+
+        # Parse Outcomes: A, B, C
+        outcomes_match = re.search(r"Outcomes:\s*([^.]+)", body)
+        if outcomes_match:
+            outcomes = [o.strip() for o in outcomes_match.group(1).split(",") if o.strip()]
+
+        return vol, liq, outcomes
+
     def _item_lines(item: dict[str, Any], i: int) -> list[str]:
-        vol = item.get("engagement", {}).get("volume", 0)
-        liq = item.get("engagement", {}).get("liquidity", 0)
+        engagement = item.get("engagement", {})
+
+        # Try to get volume/liquidity from engagement first
+        vol = engagement.get("volume", 0)
+        liq = engagement.get("liquidity", 0)
+        outcomes = engagement.get("outcomes", [])
+
+        # If engagement is empty, try to parse from body (for JSON mode from server.py)
+        if vol == 0 and liq == 0 and not outcomes:
+            body = item.get("body")
+            if body:
+                vol, liq, outcomes = _parse_body_for_engagement(body)
+
         lines = [
             f"{i}. **[{item.get('title', 'Untitled')}]({item.get('url', '#')})**",
             f"   Volume: ${vol:,.0f} • Liquidity: ${liq:,.0f}",
         ]
-        outcomes = item.get("engagement", {}).get("outcomes", [])
         if outcomes:
             lines.append(f"   Outcomes: {', '.join(outcomes[:3])}")
         if item.get("date"):
@@ -507,11 +546,15 @@ def polymarket_search_tool(
             parts = []
             if item.get("title"):
                 parts.append(item["title"])
-            if item.get("engagement", {}).get("volume"):
-                vol = item["engagement"]["volume"]
+            engagement = item.get("engagement", {})
+            if engagement.get("volume"):
+                vol = engagement["volume"]
                 parts.append(f"Volume: ${vol:,.0f}")
-            if item.get("engagement", {}).get("outcomes"):
-                parts.append(f"Outcomes: {', '.join(item['engagement']['outcomes'][:3])}")
+            if engagement.get("liquidity"):
+                liq = engagement["liquidity"]
+                parts.append(f"Liquidity: ${liq:,.0f}")
+            if engagement.get("outcomes"):
+                parts.append(f"Outcomes: {', '.join(engagement['outcomes'][:3])}")
             return " ".join(parts) if parts else None
 
         return items_to_search_response(items, query, body_builder=build_body)

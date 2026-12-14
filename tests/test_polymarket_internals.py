@@ -120,3 +120,68 @@ class TestParsePolymarketResponse:
     def test_non_list_results_returns_empty(self) -> None:
         items = parse_polymarket_response({"results": "not a list"}, "test")
         assert items == []
+
+
+class TestFormatPolymarketMarkdown:
+    """Test the markdown formatter for polymarket results."""
+
+    def test_format_with_engagement_shows_real_values(self) -> None:
+        from web_search_mcp.tools.polymarket import format_polymarket_markdown
+
+        items = [
+            {
+                "id": "evt_123",
+                "title": "Will Bitcoin hit $100k?",
+                "url": "https://polymarket.com/event/evt_123",
+                "date": "2024-12-31",
+                "engagement": {
+                    "volume": 4070532,
+                    "liquidity": 73638,
+                    "outcomes": ["Yes", "No"],
+                },
+            }
+        ]
+        markdown = format_polymarket_markdown(items, "bitcoin")
+        assert "Volume: $4,070,532" in markdown
+        assert "Liquidity: $73,638" in markdown
+        assert "Outcomes: Yes, No" in markdown
+
+    def test_format_with_body_parses_real_values(self) -> None:
+        """Test JSON mode where engagement is empty but body has real values."""
+        from web_search_mcp.tools.polymarket import format_polymarket_markdown
+
+        items = [
+            {
+                "id": "evt_123",
+                "title": "Will Bitcoin hit $100k?",
+                "url": "https://polymarket.com/event/evt_123",
+                "date": "2024-12-31",
+                "engagement": {},  # Empty like JSON mode from server.py
+                "body": "Will Bitcoin hit $100k? Volume: $4,070,532 Liquidity: $73,638 Outcomes: Yes, No",
+            }
+        ]
+        markdown = format_polymarket_markdown(items, "bitcoin")
+        assert "Volume: $4,070,532" in markdown
+        assert "Liquidity: $73,638" in markdown
+        assert "Outcomes: Yes, No" in markdown
+
+    def test_format_with_zero_engagement_shows_zero(self) -> None:
+        """Test that zero values still show correctly."""
+        from web_search_mcp.tools.polymarket import format_polymarket_markdown
+
+        items = [
+            {
+                "id": "evt_123",
+                "title": "Will Bitcoin hit $100k?",
+                "url": "https://polymarket.com/event/evt_123",
+                "date": "2024-12-31",
+                "engagement": {
+                    "volume": 0,
+                    "liquidity": 0,
+                    "outcomes": [],
+                },
+            }
+        ]
+        markdown = format_polymarket_markdown(items, "bitcoin")
+        assert "Volume: $0" in markdown
+        assert "Liquidity: $0" in markdown

@@ -185,3 +185,45 @@ class TestFormatPolymarketMarkdown:
         markdown = format_polymarket_markdown(items, "bitcoin")
         assert "Volume: $0" in markdown
         assert "Liquidity: $0" in markdown
+
+
+class TestPolymarketServerRebuild:
+    """Regression: json-mode markdown must render real volume/liquidity.
+
+    The server rebuilds items from SearchResult (``engagement=r.engagement``,
+    ``body=r.body``) and passes them to ``format_polymarket_markdown``.
+    Engagement must survive ``items_to_search_response`` so the json-mode
+    markdown shows real figures instead of ``$0`` (the formatter's body
+    fallback is a second layer, not the primary path).
+    """
+
+    def test_server_rebuild_renders_real_values(self) -> None:
+        from web_search_mcp._models.responses import items_to_search_response
+        from web_search_mcp.tools.polymarket import format_polymarket_markdown
+
+        items = [
+            {
+                "title": "Will Bitcoin hit $100k?",
+                "url": "https://polymarket.com/event/1",
+                "engagement": {"volume": 4070532, "liquidity": 73638, "outcomes": ["Yes", "No"]},
+            }
+        ]
+        resp = items_to_search_response(
+            items,
+            "bitcoin",
+            body_builder=lambda it: (
+                f"{it['title']} Volume: $4,070,532 Liquidity: $73,638 Outcomes: Yes, No"
+            ),
+        )
+        rebuilt = [
+            {
+                "title": r.title,
+                "url": r.href or r.url,
+                "engagement": r.engagement or {},
+                "body": r.body,
+            }
+            for r in resp.results
+        ]
+        markdown = format_polymarket_markdown(rebuilt, "bitcoin")
+        assert "Volume: $4,070,532" in markdown
+        assert "Liquidity: $73,638" in markdown

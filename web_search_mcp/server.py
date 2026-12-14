@@ -1410,8 +1410,8 @@ def search_polymarket(
                 {
                     "title": r.title,
                     "url": r.href or r.url,
-                    "engagement": {},
-                    "outcomes": [],
+                    "engagement": r.engagement or {},
+                    "body": r.body,
                 }
                 for r in result.results
             ]

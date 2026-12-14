@@ -1,0 +1,16 @@
+{
+  "id": "1x50r87",
+  "url": "https://www.reddit.com/r/jailbreak/comments/1x50r87/release_crest_a_proper_hires_music_player_for/",
+  "author": {
+    "handle": "jewmatrix",
+    "displayName": null
+  },
+  "title": "[Release] Crest - a proper hi-res music player for jailbroken iOS 15+ (beta)",
+  "subreddit": "jailbreak",
+  "text": "I wanted Poweramp on iOS, so I built it. Meet Crest no streaming, no account, just your own files.\n\n**EDIT:** [**LATEST UPDATE**](https://www.reddit.com/r/jailbreak/s/MeXUPPmj2r)\n\n**Formats**\n\nFLAC, ALAC, WAV, AIFF, MP3, AAC, Opus, Vorbis, APE, WavPack, MPC, TAK, TTA, WMA, DSD and CUE sheets. It also plays songs already synced to the Music app (not Apple Music downloads or DRM content).\n\n**Playback**\n\n* Every song plays at its own sample rate, with no resampling unless your output can\u2019t handle it\n* Gapless, crossfade, and automix, which blends songs on the beat and matches loudness (albums stay gapless)\n* ReplayGain / loudness leveling\n* Tempo + key lock\n\n**Sound**\n\n* 16-band parametric or graphic EQ, with AutoEq import\n* Per-output EQ: speaker, AirPods, USB DAC etc. each keep their own settings and switch automatically when you connect\n* Balance, stereo width, mono, reverb\n\n**Library and extras**\n\n* Synced lyrics, visualizer, smart playlists, ratings, listening stats\n* Scrobbling to \u2026",
+  "likes": 26,
+  "comments": 17,
+  "postedAt": "2026-10-13T16:07:40.387Z",
+  "thumbnailUrl": "https://preview.redd.it/86yonf28d9vh1.png?width=140&height=140&crop=1%3A1%2Csmart&auto=webp&s=7d2e128f384040950f187a6cff6fc0e5945ce6e8",
+  "upvoteRatio": 0.9642857142857143
+}

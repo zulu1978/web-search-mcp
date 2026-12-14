@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.6] - 2026-12-14
+
+### Changed
+- **`read_reddit` now reads a Reddit thread through the Monid free API** (`/free/reddit/post` + `/free/reddit/comments`), replacing the Arctic Shift archive reader (which intermittently 422'd). The first result is the post, the rest are up to 25 comments in thread order (depth quick/default/deep = 5/15/25). A non-reddit post URL is a `usage` error; a post Monid has no record of is `not_found`; a thread with no archived comments returns the post alone. Requires `MONID_API_KEY` (already wired). Arctic Shift is retained in `sources/reddit.py` but no longer wired to the tool.
+
 ## [0.12.5] - 2026-12-14
 
 ### Fixed

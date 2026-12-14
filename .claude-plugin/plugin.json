@@ -1,6 +1,6 @@
 {
   "name": "web-search",
-  "version": "0.12.5",
+  "version": "0.12.6",
   "description": "Web search, content extraction, and research tools for Claude Code. Search the web, Hacker News, GitHub, X/Twitter, Wikipedia, arXiv, and more — all from your Claude session.",
   "author": {
     "name": "Syed Asif",

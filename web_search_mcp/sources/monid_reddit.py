@@ -15,7 +15,9 @@ Monid is an external per-call API (not MIT-ported code); see THIRD_PARTY_LICENSE
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -33,11 +35,17 @@ KEY_ENV = "MONID_API_KEY"
 SEARCH_ENDPOINT = "/free/reddit/search"
 SUBREDDIT_ENDPOINT = "/free/reddit/subreddit-posts"
 USER_ENDPOINT = "/free/reddit/user"
+POST_ENDPOINT = "/free/reddit/post"
+COMMENTS_ENDPOINT = "/free/reddit/comments"
 
 SORTS = frozenset({"hot", "new", "top"})
 # Endpoint caps on a single call (the free tier also caps calls/hour/day).
 SEARCH_MAX = 10
 SUBREDDIT_MAX = 25
+COMMENTS_MAX = 25
+
+# A reddit.com/.../comments/<id>/ path; the post id is the base36 id after /comments/.
+_COMMENT_PATH = re.compile(r"/comments/([a-z0-9]+)/")
 
 _limiter = RateLimiter(requests_per_minute=50)  # free-tier ceiling (50/hour, 200/day)
 
@@ -208,6 +216,58 @@ def _user_item(user: dict[str, Any]) -> SearchResult:
     return SearchResult(title=name, href=url, url=url, body=body)
 
 
+def _reddit_post_id(url: str) -> str | None:
+    """The base36 post id from a ``reddit.com/.../comments/<id>/`` URL; None otherwise.
+
+    Pure function - no I/O, no side effects. Mirrors the ``reddit.py`` guard so a
+    non-reddit or non-post URL fails fast with ``usage`` before any Monid call.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return None
+    host = parts.netloc.lower().removeprefix("www.")
+    if parts.scheme not in ("http", "https") or host != "reddit.com":
+        return None
+    match = _COMMENT_PATH.search(parts.path)
+    return match.group(1) if match else None
+
+
+def _comment_url(comment_id: Any, post_id: str | None) -> str | None:
+    """A canonical reddit.com comment permalink, best-effort (None without an id)."""
+    if not post_id or not isinstance(comment_id, str) or not comment_id:
+        return None
+    return f"https://www.reddit.com/comments/{post_id}/comment/{comment_id}/"
+
+
+def _comment_item(comment: dict[str, Any], post_id: str | None) -> SearchResult:
+    """Convert one Monid Reddit comment dict into a :class:`SearchResult`."""
+    author = comment.get("author")
+    if (
+        not isinstance(author, str)
+        or not author.strip()
+        or author.strip().lower() in ("[deleted]", "[removed]")
+    ):
+        author = None
+    text = comment.get("text")
+    text = text.strip() if isinstance(text, str) and text.strip() else None
+    parts: list[str] = []
+    if author:
+        parts.append(f"u/{author}")
+    likes = comment.get("likes")
+    if likes is not None:
+        parts.append(f"{likes} points")
+    if comment.get("postedAt"):
+        parts.append(str(comment["postedAt"])[:10])
+    depth = comment.get("depth")
+    if isinstance(depth, int):
+        parts.append(f"depth {depth}")
+    meta = " · ".join(parts)
+    body = f"{meta}\n\n{text}" if (meta and text) else (text or meta or None)
+    url = _comment_url(comment.get("id"), post_id)
+    return SearchResult(title=author, href=url, url=url, body=body)
+
+
 def search_reddit(query: str, depth: str = "default") -> SearchResponse | ErrorResponse:
     """Search Reddit posts by keyword across every subreddit (Monid free API).
 
@@ -299,6 +359,48 @@ def read_reddit_user(handle: str, depth: str = "default") -> SearchResponse | Er
         return base.to_error_response(exc)
 
 
+def read_reddit(url: str, max_items: int = 50) -> SearchResponse | ErrorResponse:
+    """Read a Reddit thread via the Monid free API (post + comments).
+
+    Args:
+        url: A reddit.com post URL.
+        max_items: How many comments to return (capped at ``COMMENTS_MAX`` = 25).
+
+    Returns:
+        A SearchResponse: the first result is the original post, the rest are the
+        thread's comments (first page, up to 25) in thread order. Uses the free
+        ``/free/reddit/post`` and ``/free/reddit/comments`` endpoints (2 free-tier
+        calls). A non-post or non-reddit URL is a ``usage`` error; a post Monid has
+        no record of is ``not_found``; a thread with no archived comments returns the
+        post alone (the comments endpoint 404s, which is not an error here).
+    """
+    url = (url or "").strip()
+    post_id = _reddit_post_id(url)
+    if post_id is None:
+        return base.to_error_response(
+            base.SourceError("usage", f"expected a reddit.com post URL, got {url!r}")
+        )
+    limit = max(1, min(max_items, COMMENTS_MAX))
+    try:
+        post_out = _post_run(POST_ENDPOINT, {"post": url})
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+    if not isinstance(post_out, dict):
+        return base.to_error_response(base.SourceError("not_found", f"Monid has no post for {url}"))
+    try:
+        comments_out = _post_run(COMMENTS_ENDPOINT, {"post": url, "limit": limit})
+    except base.SourceError as exc:
+        if exc.code != "not_found":
+            return base.to_error_response(exc)
+        comments_out = {"comments": []}  # thread has no archived comments
+    results: list[SearchResult] = [_post_item(post_out)]
+    comments = comments_out.get("comments", []) if isinstance(comments_out, dict) else []
+    results.extend(_comment_item(c, post_id) for c in comments[:limit] if isinstance(c, dict))
+    return SearchResponse(
+        query=url, search_type="text", total_results=len(results), results=results
+    )
+
+
 def format_reddit_search_markdown(result: SearchResponse) -> str:
     """Render Reddit search results (``search_reddit``) as markdown."""
     return format_search_response_markdown(result, "Reddit", "posts")
@@ -312,3 +414,8 @@ def format_subreddit_posts_markdown(result: SearchResponse) -> str:
 def format_reddit_user_markdown(result: SearchResponse) -> str:
     """Render a Reddit user profile (``read_reddit_user``) as markdown."""
     return format_search_response_markdown(result, "Reddit", "results")
+
+
+def format_reddit_thread_markdown(result: SearchResponse) -> str:
+    """Render a Reddit thread (``read_reddit``) as markdown."""
+    return format_search_response_markdown(result, "Reddit", "comments")

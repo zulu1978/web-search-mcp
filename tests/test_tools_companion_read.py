@@ -74,7 +74,7 @@ def test_new_tools_use_read_prefix():
 def test_read_reddit_source_rejects_ssrf_url():
     # The source function (which the server tool delegates to) refuses a blocked
     # URL before any network call — this is the SSRF guard the tool relies on.
-    from web_search_mcp.sources.reddit import read_reddit
+    from web_search_mcp.sources.monid_reddit import read_reddit
 
     resp = read_reddit("https://127.0.0.1/r/ModSupport/comments/1641krf/x/")
     assert isinstance(resp, ErrorResponse)

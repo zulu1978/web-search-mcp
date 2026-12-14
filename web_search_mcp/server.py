@@ -1518,7 +1518,8 @@ def read_hackernews_thread(item: str, depth: Depth = "default") -> ToolResult:
     },
 )
 def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
-    """Read a Reddit thread from the public Arctic Shift archive (no request goes to reddit.com).
+    """Read a Reddit thread: the post and its comments via the Monid free API
+    (no request goes to reddit.com).
 
     Args:
         url: A reddit.com post URL.
@@ -1531,8 +1532,8 @@ def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
         - meta: URL, depth, success status
     """
     try:
-        result = _lazy_import("web_search_mcp.sources.reddit", "read_reddit")(
-            url=url, max_items=DEPTH_LIMITS["arctic_shift"][depth]
+        result = _lazy_import("web_search_mcp.sources.monid_reddit", "read_reddit")(
+            url=url, max_items=DEPTH_LIMITS["monid_comments"][depth]
         )
 
         if isinstance(result, ErrorResponse):
@@ -1550,7 +1551,7 @@ def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
                 TextContent(
                     type="text",
                     text=_lazy_import(
-                        "web_search_mcp.sources.reddit", "format_reddit_thread_markdown"
+                        "web_search_mcp.sources.monid_reddit", "format_reddit_thread_markdown"
                     )(result),
                 )
             ],

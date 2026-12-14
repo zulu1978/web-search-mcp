@@ -26,6 +26,7 @@ CONTRACT = [
     ("web_search_mcp.sources.monid_reddit", "format_reddit_search_markdown", "Reddit"),
     ("web_search_mcp.sources.monid_reddit", "format_subreddit_posts_markdown", "Reddit"),
     ("web_search_mcp.sources.monid_reddit", "format_reddit_user_markdown", "Reddit"),
+    ("web_search_mcp.sources.monid_reddit", "format_reddit_thread_markdown", "Reddit"),
     ("web_search_mcp.sources.reddit", "format_reddit_thread_markdown", "Reddit"),
 ]
 

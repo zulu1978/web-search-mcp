@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from web_search_mcp.social.hackernews import (
     _build_search_params,
     _extract_comments,
@@ -163,6 +165,18 @@ class TestBuildSearchParams:
     def test_one_sided_dates_no_numeric_filters(self) -> None:
         params = _build_search_params("foo", from_date="2024-01-01")
         assert "numericFilters" not in params
+
+    def test_invalid_from_date_raises_value_error(self) -> None:
+        with pytest.raises(ValueError, match="Invalid from_date format"):
+            _build_search_params("foo", from_date="not-a-date", to_date="2024-01-31")
+
+    def test_invalid_to_date_raises_value_error(self) -> None:
+        with pytest.raises(ValueError, match="Invalid to_date format"):
+            _build_search_params("foo", from_date="2024-01-01", to_date="not-a-date")
+
+    def test_both_invalid_dates_raises_value_error(self) -> None:
+        with pytest.raises(ValueError, match="Invalid from_date format"):
+            _build_search_params("foo", from_date="not-a-date", to_date="also-bad")
 
 
 class TestNormalizeSearchHit:

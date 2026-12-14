@@ -511,6 +511,42 @@ def search_hackernews(
             is_error=True,
         )
 
+    # Validate date formats before calling search
+    if from_date or to_date:
+        if not from_date or not to_date:
+            error_resp = format_error(
+                "Both from_date and to_date are required",
+                details="Provide both dates or neither (YYYY-MM-DD format).",
+            )
+            return ToolResult(
+                content=[
+                    TextContent(
+                        type="text", text=f"Error: {error_resp.error} - {error_resp.details}"
+                    )
+                ],
+                structured_content={"error": error_resp.error, "details": error_resp.details},
+                meta={"query": query, "success": False},
+                is_error=True,
+            )
+        # Validate date format
+        try:
+            from web_search_mcp._utils.formatting import date_to_unix
+
+            date_to_unix(from_date)
+            date_to_unix(to_date)
+        except (ValueError, TypeError) as e:
+            error_resp = format_error("Invalid date format", details=f"Expected YYYY-MM-DD. {e}")
+            return ToolResult(
+                content=[
+                    TextContent(
+                        type="text", text=f"Error: {error_resp.error} - {error_resp.details}"
+                    )
+                ],
+                structured_content={"error": error_resp.error, "details": error_resp.details},
+                meta={"query": query, "success": False},
+                is_error=True,
+            )
+
     try:
         hn_results = _lazy_import("web_search_mcp.social.hackernews", "search_hackernews")(
             query, depth=depth, from_date=from_date, to_date=to_date
@@ -544,7 +580,11 @@ def search_hackernews(
         )
     except Exception as e:
         _logger.exception("Hacker News search failed")
-        error_resp = format_error(f"Hacker News search failed: {e}")
+        # Check if it's a validation error from the search function
+        if "Invalid" in str(e) and ("from_date" in str(e) or "to_date" in str(e)):
+            error_resp = format_error("Invalid date format", details=str(e))
+        else:
+            error_resp = format_error(f"Hacker News search failed: {e}")
         return ToolResult(
             content=[
                 TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")

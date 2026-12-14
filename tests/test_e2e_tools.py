@@ -204,6 +204,20 @@ def test_search_wikipedia() -> None:
     _check("search_wikipedia", ok, f"len={len(result)}")
 
 
+def test_search_wikipedia_empty_query() -> None:
+    from web_search_mcp._models.responses import ErrorResponse
+    from web_search_mcp.tools.wikipedia import wikipedia_search_tool
+
+    result = wikipedia_search_tool("", max_results=3)
+    if isinstance(result, ErrorResponse):
+        ok = result.error == "usage"
+        detail = f"error={result.error}"
+    else:
+        ok = False
+        detail = f"unexpected type: {type(result).__name__}"
+    _check("search_wikipedia_empty_query", ok, detail)
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 #  10. search_digg
 # ═══════════════════════════════════════════════════════════════════════════
@@ -303,6 +317,7 @@ def main() -> int:
         ("fetch_github_comments", test_fetch_github_comments),
         ("search_arxiv", test_search_arxiv),
         ("search_wikipedia", test_search_wikipedia),
+        ("search_wikipedia_empty_query", test_search_wikipedia_empty_query),
         ("search_digg", test_search_digg),
         ("search_techmeme", test_search_techmeme),
         ("search_polymarket", test_search_polymarket),

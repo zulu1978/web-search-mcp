@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from .._http import get_json_client
+from .._models.responses import ErrorResponse
 from .._utils import truncate_content
 
 logger = logging.getLogger(__name__)
@@ -97,11 +98,11 @@ def _fetch_page_extract(title: str) -> str | None:
     return None
 
 
-def wikipedia_search_tool(query: str, max_results: int = 5) -> str:
+def wikipedia_search_tool(query: str, max_results: int = 5) -> str | ErrorResponse:
     """Search Wikipedia and return the top article + related results."""
     query = query.strip()
     if not query:
-        return "_Error: Empty query._\n"
+        return ErrorResponse(error="usage", details="Query cannot be empty")
 
     results = _search_wikipedia(query, max_results=max_results)
     if not results:

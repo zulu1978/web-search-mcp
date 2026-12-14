@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.5] - 2026-12-14
+
+### Fixed
+- **`search_polymarket` json-mode still showed `Volume: $0`**: the server's `response_format="json"` markdown branch rebuilt items with hardcoded empty `engagement` (and no body key), so the formatter rendered `$0` even though `SearchResult.engagement` carried the real figures. The branch now passes `engagement=r.engagement` (with `body` as a fallback), matching the digg fix. Pinned by a regression test.
+
 ## [0.12.4] - 2026-12-14
 
 ### Fixed

@@ -156,12 +156,18 @@ def test_search_x() -> None:
 
 
 def test_fetch_github_thread() -> None:
+    from web_search_mcp._models.responses import ErrorResponse
     from web_search_mcp.social.github import fetch_github_thread_impl
 
+    # Test with valid URL - may return string or ErrorResponse depending on gh availability
     result = fetch_github_thread_impl("https://github.com/astral-sh/uv/issues/1")
-    # Returns an error string if gh CLI is missing — still tests the code path
-    ok = isinstance(result, str) and len(result) > 0
-    _check("fetch_github_thread", ok, f"len={len(result)}", warn_if_fail=True)
+    ok = isinstance(result, (str, ErrorResponse))
+    _check("fetch_github_thread", ok, f"type={type(result).__name__}", warn_if_fail=True)
+
+    # Test with nonexistent issue - should return ErrorResponse with error="not_found"
+    result = fetch_github_thread_impl("https://github.com/owner/repo/issues/999999999")
+    ok = isinstance(result, ErrorResponse) and result.error == "not_found"
+    _check("fetch_github_thread_not_found", ok, f"error={getattr(result, 'error', 'N/A')}", warn_if_fail=True)
 
 
 def test_fetch_github_comments() -> None:

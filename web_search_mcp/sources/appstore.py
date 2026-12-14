@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from .._config.limits import DEPTH_LIMITS
 from .._http.client import validate_url
 from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -365,3 +366,13 @@ def read_appstore(
         )
     query = f"{app['title']} ({app['id']}) reviews"
     return base.items_response(items, query)
+
+
+def format_appstore_search_markdown(result: SearchResponse) -> str:
+    """Render App Store search results (``search_appstore``) as markdown."""
+    return format_search_response_markdown(result, "App Store", "apps")
+
+
+def format_appstore_read_markdown(result: SearchResponse) -> str:
+    """Render an App Store listing + reviews (``read_appstore``) as markdown."""
+    return format_search_response_markdown(result, "App Store", "results")

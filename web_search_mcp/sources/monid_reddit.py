@@ -22,6 +22,7 @@ import httpx
 from .._config.limits import DEPTH_LIMITS
 from .._http.client import get_json_client
 from .._models.responses import ErrorResponse, SearchResponse, SearchResult
+from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -296,3 +297,18 @@ def read_reddit_user(handle: str, depth: str = "default") -> SearchResponse | Er
         )
     except base.SourceError as exc:
         return base.to_error_response(exc)
+
+
+def format_reddit_search_markdown(result: SearchResponse) -> str:
+    """Render Reddit search results (``search_reddit``) as markdown."""
+    return format_search_response_markdown(result, "Reddit", "posts")
+
+
+def format_subreddit_posts_markdown(result: SearchResponse) -> str:
+    """Render a subreddit's posts (``read_subreddit_posts``) as markdown."""
+    return format_search_response_markdown(result, "Reddit", "posts")
+
+
+def format_reddit_user_markdown(result: SearchResponse) -> str:
+    """Render a Reddit user profile (``read_reddit_user``) as markdown."""
+    return format_search_response_markdown(result, "Reddit", "results")

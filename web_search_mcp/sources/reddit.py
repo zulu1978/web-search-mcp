@@ -24,6 +24,7 @@ from urllib.parse import urlencode, urlsplit
 from .._config.limits import DEPTH_LIMITS
 from .._http.client import validate_url
 from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -212,3 +213,8 @@ def _children(rows: Any) -> list[Any]:
             "upstream_error", "Arctic Shift returned an unexpected comment-tree response"
         )
     return rows["data"]
+
+
+def format_reddit_thread_markdown(result: SearchResponse) -> str:
+    """Render a Reddit thread (``read_reddit``) as markdown."""
+    return format_search_response_markdown(result, "Reddit", "comments")

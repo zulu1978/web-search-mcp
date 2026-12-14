@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .._config.limits import DEPTH_LIMITS
 from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -153,3 +154,8 @@ def plain_text(html: str | None) -> str | None:
     # Newlines and trailing spaces go; leading spaces stay (they indent a code block).
     paragraphs = [p.strip("\n").rstrip() for p in parser.paragraphs]
     return "\n\n".join(p for p in paragraphs if p.strip()) or None
+
+
+def format_hackernews_thread_markdown(result: SearchResponse) -> str:
+    """Render an HN thread (``read_hackernews_thread``) as markdown."""
+    return format_search_response_markdown(result, "Hacker News", "comments")

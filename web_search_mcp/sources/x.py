@@ -22,6 +22,7 @@ from urllib.parse import quote, urlencode
 
 from .._http.client import validate_url
 from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -264,3 +265,18 @@ def read_x_timeline(handle: str, max_items: int = 30) -> SearchResponse | ErrorR
         return base.to_error_response(base.SourceError("usage", str(exc)))
     except base.SourceError as exc:
         return base.to_error_response(exc)
+
+
+def format_x_thread_markdown(result: SearchResponse) -> str:
+    """Render an X thread (``read_x_thread``) as markdown."""
+    return format_search_response_markdown(result, "X", "posts")
+
+
+def format_x_replies_markdown(result: SearchResponse) -> str:
+    """Render X replies (``read_x_replies``) as markdown."""
+    return format_search_response_markdown(result, "X", "replies")
+
+
+def format_x_timeline_markdown(result: SearchResponse) -> str:
+    """Render an X account timeline (``read_x_timeline``) as markdown."""
+    return format_search_response_markdown(result, "X", "posts")

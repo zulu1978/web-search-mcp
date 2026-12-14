@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from .._models.responses import ErrorResponse
+from .._models.responses import ErrorResponse, SearchResponse
 
 
 def format_error(message: str, details: str | None = None) -> ErrorResponse:
@@ -75,6 +75,34 @@ def format_results_markdown(
             lines.extend(format_item(item, i))
             lines.append("")
     return "\n".join(lines)
+
+
+def format_search_response_markdown(
+    response: SearchResponse,
+    platform: str,
+    item_label: str = "results",
+    body_limit: int = 200,
+) -> str:
+    """Render a ``SearchResponse`` from the ``sources`` read tools as markdown.
+
+    Mirrors :func:`format_results_markdown` (same header and empty-result
+    wording) but consumes the typed ``SearchResponse`` that the ``sources``
+    read/fetch tools return, so every companion tool shares one rendering
+    contract. ``body`` text is truncated to *body_limit* characters with an
+    ellipsis, matching the sibling formatters.
+    """
+
+    def _item_lines(item: dict[str, Any], i: int) -> list[str]:
+        title = item.get("title") or item.get("url") or "Untitled"
+        url = item.get("url")
+        lines = [f"{i}. **[{title}]({url})**" if url else f"{i}. **{title}**"]
+        body = (item.get("body") or "").strip()
+        if body:
+            lines.append(f"   {body[:body_limit]}{'...' if len(body) > body_limit else ''}")
+        return lines
+
+    items = [{"title": r.title, "url": r.href or r.url, "body": r.body} for r in response.results]
+    return format_results_markdown(items, response.query, platform, item_label, _item_lines)
 
 
 def iso_to_date(value: str | None) -> str | None:

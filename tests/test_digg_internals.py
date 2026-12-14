@@ -189,3 +189,54 @@ class TestParsePost:
         assert _parse_post("not a dict") is None  # type: ignore[arg-type]
         assert _parse_post(None) is None  # type: ignore[arg-type]
         assert _parse_post([1, 2, 3]) is None  # type: ignore[arg-type]
+
+
+class TestDiggEngagement:
+    """Regression: json-mode markdown must show real post/author counts.
+
+    The counts live in the item's ``engagement`` dict (postCount /
+    uniqueAuthors / rank). ``items_to_search_response`` must carry that into
+    ``SearchResult.engagement`` so the server's json-mode markdown branch
+    (which reads ``r.engagement``) renders real numbers instead of "0 posts,
+    0 authors".
+    """
+
+    @staticmethod
+    def _item(engagement: dict[str, object]) -> dict[str, object]:
+        return {
+            "title": "Will Bitcoin hit $100k?",
+            "url": "https://digg.com/cluster/abc",
+            "tldr": "A cluster of posts about Bitcoin.",
+            "engagement": engagement,
+            "posts": [],
+        }
+
+    def test_items_to_search_response_carries_engagement(self) -> None:
+        from web_search_mcp._models.responses import items_to_search_response
+
+        items = [self._item({"postCount": 7, "uniqueAuthors": 6, "rank": 3})]
+        resp = items_to_search_response(items, "bitcoin", body_builder=lambda it: str(it["tldr"]))
+        assert resp.results[0].engagement == {"postCount": 7, "uniqueAuthors": 6, "rank": 3}
+
+    def test_items_without_engagement_defaults_none(self) -> None:
+        from web_search_mcp._models.responses import items_to_search_response
+
+        resp = items_to_search_response(
+            [{"title": "t", "url": "u"}], "q", body_builder=lambda it: "body"
+        )
+        assert resp.results[0].engagement is None
+
+    def test_format_markdown_shows_real_counts(self) -> None:
+        from web_search_mcp.tools.digg import format_digg_markdown
+
+        md = format_digg_markdown(
+            [self._item({"postCount": 7, "uniqueAuthors": 6, "rank": 3})], "bitcoin"
+        )
+        assert "7 posts, 6 authors" in md
+        assert "rank #3" in md
+
+    def test_format_markdown_empty_engagement_shows_zero(self) -> None:
+        from web_search_mcp.tools.digg import format_digg_markdown
+
+        md = format_digg_markdown([self._item({})], "bitcoin")
+        assert "0 posts, 0 authors" in md

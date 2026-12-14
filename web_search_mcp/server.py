@@ -55,6 +55,25 @@ def _lazy_import(module_path: str, name: str) -> Any:
     return getattr(module, name)
 
 
+def _structured_dict(value: Any) -> dict[str, Any] | None:
+    """Normalize a tool's ``structured_content`` to a ``dict`` or ``None``.
+
+    FastMCP 4.2.x requires ``structured_content`` to be ``dict | None``;
+    several tools passed a raw list or a markdown string, which the output
+    schema rejects at the MCP boundary (``structured_content must be a dict
+    or None``). Wrap non-dict values so the data is still returned — lists as
+    ``{"results": [...]}``, strings as ``{"content": "..."}`` — while dicts
+    pass through unchanged.
+    """
+    if value is None or isinstance(value, dict):
+        return value
+    if isinstance(value, list):
+        return {"results": value}
+    if isinstance(value, str):
+        return {"content": value}
+    return {"data": value}
+
+
 _handler = logging.StreamHandler()
 _handler.setFormatter(logging.Formatter("%(levelname)-8s %(name)s %(message)s"))
 _logger = logging.getLogger("web-search-mcp")
@@ -423,7 +442,7 @@ def search_linkedin(
 
     return ToolResult(
         content=[TextContent(type="text", text=markdown_content)],
-        structured_content=structured,
+        structured_content=_structured_dict(structured),
         meta={"query": query, "content_type": content_type, "depth": depth, "success": True},
     )
 
@@ -513,7 +532,7 @@ def search_hackernews(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={
                 "query": query,
                 "depth": depth,
@@ -606,7 +625,7 @@ def search_arxiv(
 
     return ToolResult(
         content=[TextContent(type="text", text=result)],
-        structured_content=result,
+        structured_content=_structured_dict(result),
         meta={"query": query, "sort_by": sort_by, "max_results": max_results, "success": True},
     )
 
@@ -675,7 +694,7 @@ def search_wikipedia(
 
         return ToolResult(
             content=[TextContent(type="text", text=result)],
-            structured_content=result,
+            structured_content=_structured_dict(result),
             meta={"query": query, "max_results": max_results, "success": True},
         )
     except Exception as e:
@@ -780,7 +799,7 @@ def search_github(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={
                 "query": query,
                 "depth": depth,
@@ -871,7 +890,7 @@ def fetch_github_comments(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={
                 "url": url,
                 "max_comments": max_comments,
@@ -944,7 +963,7 @@ def fetch_github_thread(url: str) -> ToolResult:
 
         return ToolResult(
             content=[TextContent(type="text", text=result)],
-            structured_content=result,
+            structured_content=_structured_dict(result),
             meta={"url": url, "success": True},
         )
     except Exception as e:
@@ -1034,7 +1053,7 @@ def search_x(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={
                 "query": query,
                 "from_date": from_date,
@@ -1149,7 +1168,7 @@ def search_digg(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
         )
     except Exception as e:
@@ -1257,7 +1276,7 @@ def search_techmeme(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
         )
     except Exception as e:
@@ -1363,7 +1382,7 @@ def search_polymarket(
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
-            structured_content=structured,
+            structured_content=_structured_dict(structured),
             meta={"query": query, "time_range": time_range, "depth": depth, "success": True},
         )
     except Exception as e:

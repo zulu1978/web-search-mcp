@@ -67,6 +67,12 @@ def classify_http_status(status: int) -> tuple[str, str] | None:
         return ("blocked", "Monid: insufficient balance (HTTP 402)")
     if status == 429:
         return ("rate_limited", "Monid rate limit (HTTP 429)")
+    if status == 404:
+        # Monid's documented no-match answer: `/v1/run` returns transport 404
+        # with a COMPLETED envelope and `providerResponse.httpStatus == 404`
+        # when a search finds nothing (see /v1/inspect). Map it to not_found,
+        # not upstream_error — it is a normal "no results" condition.
+        return ("not_found", "Monid found no match (HTTP 404)")
     if status != 200:
         return ("upstream_error", f"Monid answered HTTP {status}")
     return None

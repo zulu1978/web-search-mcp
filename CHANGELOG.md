@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.7] - 2026-12-17
+
+### Fixed
+- **Monid `search_reddit` misreported a no-results search as `upstream_error`**: Monid's `/v1/run` returns transport HTTP 404 as its documented no-match answer, but `classify_http_status` treated any non-200 as `upstream_error`. A normal "nothing found" search now maps to `not_found` (matching `classify_provider_status`), so an empty result surfaces honestly instead of as an infrastructure error. 401/402/429/5xx mapping unchanged. Pinned by `test_404_not_found` (was the wrong `test_404_upstream_error`).
+
 ## [0.12.6] - 2026-12-14
 
 ### Changed

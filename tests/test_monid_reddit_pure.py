@@ -22,8 +22,8 @@ class TestClassifyHttpStatus:
     def test_429_rate_limited(self):
         assert classify_http_status(429) == ("rate_limited", "Monid rate limit (HTTP 429)")
 
-    def test_404_upstream_error(self):
-        assert classify_http_status(404) == ("upstream_error", "Monid answered HTTP 404")
+    def test_404_not_found(self):
+        assert classify_http_status(404) == ("not_found", "Monid found no match (HTTP 404)")
 
     def test_500_upstream_error(self):
         assert classify_http_status(500) == ("upstream_error", "Monid answered HTTP 500")

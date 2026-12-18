@@ -555,16 +555,10 @@ def search_hackernews(
             hn_results, depth=depth
         )
 
-        if response_format == "markdown":
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.hackernews", "format_hackernews_markdown"
-            )(items, query)
-            structured = None
-        else:
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.hackernews", "format_hackernews_markdown"
-            )(items, query)
-            structured = items
+        markdown_content = _lazy_import(
+            "web_search_mcp.social.hackernews", "format_hackernews_markdown"
+        )(items, query)
+        structured = None if response_format == "markdown" else items
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
@@ -826,16 +820,10 @@ def search_github(
             items, depth=depth, token=token
         )
 
-        if response_format == "markdown":
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.github", "format_github_markdown"
-            )(items, query)
-            structured = None
-        else:
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.github", "format_github_markdown"
-            )(items, query)
-            structured = items
+        markdown_content = _lazy_import("web_search_mcp.social.github", "format_github_markdown")(
+            items, query
+        )
+        structured = None if response_format == "markdown" else items
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
@@ -917,16 +905,10 @@ def fetch_github_comments(
             url, max_comments=max_comments, token=token
         )
 
-        if response_format == "markdown":
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.github", "format_comments_markdown"
-            )(comments, url)
-            structured = None
-        else:
-            markdown_content = _lazy_import(
-                "web_search_mcp.social.github", "format_comments_markdown"
-            )(comments, url)
-            structured = comments
+        markdown_content = _lazy_import("web_search_mcp.social.github", "format_comments_markdown")(
+            comments, url
+        )
+        structured = None if response_format == "markdown" else comments
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],
@@ -1080,16 +1062,10 @@ def search_x(
             query=query, from_date=from_date, depth=depth
         )[:max_results]
 
-        if response_format == "markdown":
-            markdown_content = _lazy_import("web_search_mcp.social.x", "format_x_markdown")(
-                items, query
-            )
-            structured = None
-        else:
-            markdown_content = _lazy_import("web_search_mcp.social.x", "format_x_markdown")(
-                items, query
-            )
-            structured = items
+        markdown_content = _lazy_import("web_search_mcp.social.x", "format_x_markdown")(
+            items, query
+        )
+        structured = None if response_format == "markdown" else items
 
         return ToolResult(
             content=[TextContent(type="text", text=markdown_content)],

@@ -16,8 +16,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Version / Release
 
-- **Bump version**: update `pyproject.toml`, `web_search_mcp/__init__.py`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` to same version
+- **Bump version** in ALL five files: `pyproject.toml`, `web_search_mcp/__init__.py`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, and the `uv.lock` editable entry (`name = "web-search-mcp"` block — HYPHENS)
 - **After version bump**: run `uv sync` to update lockfile and rebuild package
+- **Changelog**: add a `## [X] - YYYY-MM-DD` entry to `CHANGELOG.md` (Keep a Changelog + SemVer)
+- **Ship**: `git add -A && git commit -m "release: vX"`, then `git tag vX`, `git push origin main`, `git push origin vX`
 - **Plugin auto-updates** on reload when version changes
 
 ### Testing
@@ -65,7 +67,8 @@ web_search_mcp/
 │   ├── reddit.py      # read_reddit: post + comments via Arctic Shift archive
 │   ├── linkedin.py    # read_linkedin_post / read_linkedin_profile (public, no cookies)
 │   ├── x.py           # read_x_thread / read_x_replies / read_x_timeline via FxTwitter
-│   └── appstore.py    # search_appstore / read_appstore via iTunes search API
+│   ├── appstore.py    # search_appstore / read_appstore via iTunes search API
+│   └── monid_reddit.py # search_reddit / read_reddit / read_subreddit_posts / read_reddit_user via Monid Free API
 ├── tools/             # Specialized reference utilities
 │   ├── arxiv.py       # arXiv paper search
 │   ├── wikipedia.py   # Wikipedia MediaWiki API
@@ -148,6 +151,13 @@ Token-bucket limiters per endpoint:
 - `token_overlap_relevance(query, text)`: Jaccard-style token overlap (0-1)
 - `compute_relevance(query, title, rank_index, engagement)`: Blends rank decay + content overlap + engagement boost
 
+### Non-obvious Gotchas
+
+- **FastMCP 4.2.x requires `structured_content` to be a dict or None** — a list/str is rejected (`must be a dict or None. Got list`). Route every non-dict value through `_structured_dict(...)` in `server.py` (lists wrap to `{"results": [...]}`, strings to `{"content": "..."}`). Never set it raw.
+- **FxTwitter is flaky** — 404/500 for valid requests; `/2/profile/{handle}/statuses` can 500 for minutes. `read_x_*` retries `not_found`/`upstream_error` up to `FX_TRIES = 3` (`sources/x.py`) and fails fast on rate-limit/block. A single live failure is NOT proof of a bug — probe the exact URL with curl across a few minutes before "fixing".
+- **`has no attribute 'format_*_markdown'` = a missing formatter, not a fetch failure** — the data call may have succeeded; the formatter was renamed/removed. Restore it (`_utils/formatting.py` has the shared `format_search_response_markdown(...)`); add a unit test that exercises the formatter.
+- **Monid `/v1/run` 404 is the DOCUMENTED no-match answer** — `classify_http_status` must map 404 → `not_found` (Monid found no match), NOT `upstream_error`. `/v1/inspect` is the ground truth for an endpoint schema (the `{url}`→`{post}` drift caused a 400 `Unrecognized key`), so re-read `/v1/inspect` before writing code against a key. Monid is intermittently slow (>30s, ~4s on retry) — retry, don't "fix".
+
 ---
 
 ## Testing Strategy
@@ -180,6 +190,7 @@ Run tests with: `uv run pytest [options]`
 | `GITHUB_TOKEN`                 | ""                   | GitHub API auth (fallback to gh CLI) |
 | `AUTH_TOKEN` + `CT0`           | ""                   | X Bird CLI session cookies           |
 | `XQUIK_API_KEY`                | ""                   | Xquik API backend                    |
+| `MONID_API_KEY`                | ""                   | Monid Free API (Reddit; free, no card) |
 | `SEARCH_MCP_USER_AGENT`        | "web-search-mcp/1.0" | HTTP User-Agent                      |
 | `SEARCH_MCP_RATE_LIMIT_SEARCH` | 30                   | Search RPM                           |
 | `SEARCH_MCP_RATE_LIMIT_FETCH`  | 20                   | Fetch RPM                            |
@@ -190,7 +201,7 @@ Run tests with: `uv run pytest [options]`
 
 | Package                     | Purpose                |
 | --------------------------- | ---------------------- |
-| `fastmcp>=2.14.4,<3.0`      | MCP server framework   |
+| `fastmcp>=4.2`              | MCP server framework   |
 | `ddgs>=9.10.0`              | DuckDuckGo search      |
 | `exa-py`                    | Exa AI SDK             |
 | `trafilatura>=1.12.0`       | HTML → text extraction |

@@ -212,7 +212,7 @@ def test_search_wikipedia() -> None:
 
     result = wikipedia_search_tool("Python programming language", max_results=3)
     ok = isinstance(result, str) and "Wikipedia" in result and "Python" in result
-    _check("search_wikipedia", ok, f"len={len(result)}")
+    _check("search_wikipedia", ok, f"len={len(result) if isinstance(result, str) else 'error'}")
 
 
 def test_search_wikipedia_empty_query() -> None:

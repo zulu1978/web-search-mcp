@@ -25,25 +25,21 @@
       "Bash(gh issue *)"
     ],
     "deny": [
-      # Protected repo files — hook, settings, check gate, acceptance tests
       "Edit(./.claude/hooks/on-stop.sh)",
       "Write(./.claude/hooks/on-stop.sh)",
       "Edit(./.claude/settings.json)",
       "Write(./.claude/settings.json)",
       "Edit(./scripts/check.sh)",
       "Write(./scripts/check.sh)",
-      # Secrets — never read from disk
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./credentials*)",
       "Read(./.git/**)",
-      # Destructive git — throws away uncommitted work or rewrites history
       "Bash(git reset --hard *)",
       "Bash(git push --force *)",
       "Bash(git tag *)",
       "Bash(git commit --amend *)",
       "Bash(git commit -am *)",
-      # Data deletion
       "Bash(rm -rf *)"
     ],
     "defaultMode": "default"

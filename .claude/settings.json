@@ -34,7 +34,6 @@
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./credentials*)",
-      "Read(./.git/**)",
       "Bash(git reset --hard *)",
       "Bash(git push --force *)",
       "Bash(git tag *)",

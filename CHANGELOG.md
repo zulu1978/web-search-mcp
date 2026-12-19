@@ -5,24 +5,35 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.8] - 2026-12-19
+
+### Changed
+
+- **Codebase cleanup**: removed dead private duplicate functions in `social/x.py` (bodies shadowed by legacy aliases); deduplicated the `ErrorResponse → ToolResult` error return across all 20+ MCP tools in `server.py` into a single `_error_tool_result` helper. Behavior-preserving.
+- **Test fix**: `tests/test_sources_reddit.py` now stubs `validate_url` with an injectable public-IP resolver so the Arctic Shift read tests run offline (live DNS fails in sandboxed/CI environments). All 576 offline tests pass.
+
 ## [0.12.7] - 2026-12-17
 
 ### Fixed
+
 - **Monid `search_reddit` misreported a no-results search as `upstream_error`**: Monid's `/v1/run` returns transport HTTP 404 as its documented no-match answer, but `classify_http_status` treated any non-200 as `upstream_error`. A normal "nothing found" search now maps to `not_found` (matching `classify_provider_status`), so an empty result surfaces honestly instead of as an infrastructure error. 401/402/429/5xx mapping unchanged. Pinned by `test_404_not_found` (was the wrong `test_404_upstream_error`).
 
 ## [0.12.6] - 2026-12-14
 
 ### Changed
+
 - **`read_reddit` now reads a Reddit thread through the Monid free API** (`/free/reddit/post` + `/free/reddit/comments`), replacing the Arctic Shift archive reader (which intermittently 422'd). The first result is the post, the rest are up to 25 comments in thread order (depth quick/default/deep = 5/15/25). A non-reddit post URL is a `usage` error; a post Monid has no record of is `not_found`; a thread with no archived comments returns the post alone. Requires `MONID_API_KEY` (already wired). Arctic Shift is retained in `sources/reddit.py` but no longer wired to the tool.
 
 ## [0.12.5] - 2026-12-14
 
 ### Fixed
+
 - **`search_polymarket` json-mode still showed `Volume: $0`**: the server's `response_format="json"` markdown branch rebuilt items with hardcoded empty `engagement` (and no body key), so the formatter rendered `$0` even though `SearchResult.engagement` carried the real figures. The branch now passes `engagement=r.engagement` (with `body` as a fallback), matching the digg fix. Pinned by a regression test.
 
 ## [0.12.4] - 2026-12-14
 
 ### Fixed
+
 - **`search_wikipedia` empty query returned success**: an empty `query` produced `_Error: Empty query._` with `success: true` — now returns `ErrorResponse(error="usage")` (`is_error=True`). Pinned by a regression test.
 - **`fetch_github_thread` nonexistent issue returned success**: a failed `gh view` surfaced `_Error: ...Could not resolve..._` with `success: true` — now returns `ErrorResponse(error="not_found")` (and `error="usage"` for missing/unauthorized `gh`). Pinned by a regression test.
 - **`search_polymarket` json-mode showed `Volume: $0`**: the markdown renderer read empty engagement in json mode; it now parses the real volume/liquidity/outcomes from the body, and `Liquidity` is included in the body builder. Pinned by 3 regression tests.
@@ -32,19 +43,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.12.3] - 2026-12-14
 
 ### Fixed
+
 - **`structured_content` must be a `dict | None` for FastMCP 4.2.x**: `search_arxiv`, `search_wikipedia` and `fetch_github_thread` passed a markdown string as `structured_content`, and `search_hackernews`, `search_github`, `search_x`, `fetch_github_comments`, `search_digg`, `search_techmeme`, `search_polymarket` passed a raw list when `response_format="json"` — all rejected at the MCP boundary with `structured_content must be a dict or None`. Added `_structured_dict` (wraps lists as `{"results": ...}`, strings as `{"content": ...}`, passes dicts/None through) and applied it at every affected return site. Pinned by `tests/test_structured_content.py` (5 tests; suite now 573).
 
 ## [0.12.2] - 2026-12-14
 
 ### Fixed
+
 - **Restored missing source markdown formatters**: the 8 OmniSearch read/search tools (`read_x_thread`, `read_x_replies`, `read_x_timeline`, `read_hackernews_thread`, `search_appstore`, `read_appstore`, `read_subreddit_posts`, `read_reddit_user`) failed at format time with `no attribute format_*_markdown` because their source modules lacked the formatter. Added a shared `format_search_response_markdown` in `_utils/formatting.py` and module-level delegates in `sources/appstore.py`, `sources/hackernews.py`, `sources/monid_reddit.py`, `sources/reddit.py`, `sources/x.py`. Pinned by `tests/test_sources_formatters.py` (22 tests; suite now 568).
 
 ## [0.12.1] - 2026-12-13
 
 ### Added
+
 - **Pure-function test coverage**: 86 new tests across `tests/test_x_pure.py`, `tests/test_monid_reddit_pure.py`, `tests/test_cli_pure.py` (full suite now 546).
 
 ### Changed
+
 - **Function-first refactor**: separated pure logic from I/O in `search_x` (`social/x.py`, 10 pure functions), `_post_run` (`sources/monid_reddit.py`, 4), `run_cli` (`tools/_cli.py`, 3, plus backward-compatible `coerce_list` alias). Behavior-preserving.
 - **Codebase cleanup**: purged stale `rerank_results` references from `CLAUDE.md` and in-repo skills (`skills/debug`, `skills/research`, `skills/review-plan`).
 - **Modernization**: E501 line-length fixes in `server.py`; string-concat → f-string in `reddit.py`/`appstore.py`; inlined `_cli_log` in `digg.py`/`techmeme.py`; removed dead code after early return in `search_linkedin` and duplicate `Literal` import.
@@ -52,21 +67,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.12.0] - 2026-12-13
 
 ### Added
+
 - **Structured Tool Output**: All 25 tools now return `ToolResult` with both human-readable markdown content and structured JSON (`structured_content`) plus runtime metadata (`meta`). Enables LLMs to consume typed data directly.
 - **Response Caching Middleware**: 5-minute TTL caching for search tool results (`CallToolSettings`), 1-minute for `list_tools` (`ListToolsSettings`). Reduces duplicate API calls to DDG, Exa, GitHub, X, etc.
 - **Observability Middleware Stack**: `ErrorHandlingMiddleware` (with tracebacks), `TimingMiddleware`, `LoggingMiddleware`, `RateLimitingMiddleware` (30 req/s).
 - **Background Tasks Support**: Optional `fastmcp[tasks]` dependency with `TasksExtension` registered. Ready for async tools requiring long-running execution (returns task handles immediately).
 
 ### Changed
+
 - **FastMCP upgraded**: 2.14.4 → 4.2.9 (breaking migration handled: removed internal `_tool_manager` access, updated to `list_tools()` API).
 - **Middleware order standardized**: Error handling → Rate limiting → Timing → Logging → Caching (inbound first).
 
 ### Fixed
+
 - **Test compatibility**: Updated `test_tools_companion_read.py` to use FastMCP 4's public `list_tools()` method instead of removed `_tool_manager` internal attribute.
 
 ## [0.11.8] - 2026-12-12
 
 ### Changed
+
 - Codebase cleanup: extracted shared CLI helpers into `web_search_mcp/tools/_cli.py`
   (`run_cli`, `coerce_list`, `is_available`, `_log`); deduped `digg` and `techmeme`
   to use them; replaced 29 per-tool `_get_*` lazy helpers in `server.py` with one
@@ -74,16 +93,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MAX_WORKERS` in `github`.
 
 ### Fixed
+
 - `techmeme._run_cli` now normalizes a top-level JSON array from the CLI to the
   `{"results": [...]}` envelope (previously crashed with `AttributeError`).
 
 ### Added
+
 - Unit tests for the shared CLI helpers (`tests/test_cli.py`) and a techmeme
   regression test for the top-level-array case.
 
 ## [0.11.7] - 2026-12-12
 
 ### Added
+
 - Three Monid Free Reddit API tools: `search_reddit`, `read_subreddit_posts`,
   `read_reddit_user` (module `web_search_mcp/sources/monid_reddit.py`, provider
   `sft`). Every list call is bounded by `limit`; missing/invalid key returns an

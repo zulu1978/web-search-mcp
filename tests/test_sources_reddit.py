@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from web_search_mcp._http.client import validate_url
 from web_search_mcp._models.responses import ErrorResponse, SearchResponse
 from web_search_mcp.sources import base, reddit
 
@@ -28,7 +29,11 @@ def _load(name: str) -> Any:
 
 
 def _stub_fetch(monkeypatch, post: Any, tree: Any) -> list[str]:
-    """Point base.fetch_json at the post and comment-tree fixtures; return URLs."""
+    """Point base.fetch_json at the post and comment-tree fixtures; return URLs.
+
+    Stubbed ``validate_url`` resolves the post's hostname to a public IP so the
+    tests stay offline — live DNS would fail in this sandbox.
+    """
     urls: list[str] = []
 
     def _fake(url: str, *, limiter=None, timeout=15.0) -> Any:
@@ -40,6 +45,11 @@ def _stub_fetch(monkeypatch, post: Any, tree: Any) -> list[str]:
         raise AssertionError(f"unexpected archive URL: {url}")
 
     monkeypatch.setattr(base, "fetch_json", _fake)
+    monkeypatch.setattr(
+        reddit,
+        "validate_url",
+        lambda url: validate_url(url, resolver=lambda host: ["93.184.216.34"]),
+    )
     return urls
 
 
@@ -127,6 +137,11 @@ def test_rate_limited_archive_returns_rate_limited(monkeypatch) -> None:
         raise base.SourceError("rate_limited", "Arctic Shift rate limit (HTTP 429)")
 
     monkeypatch.setattr(base, "fetch_json", _raise)
+    monkeypatch.setattr(
+        reddit,
+        "validate_url",
+        lambda url: validate_url(url, resolver=lambda host: ["93.184.216.34"]),
+    )
     resp = reddit.read_reddit(THREAD_URL)
     assert isinstance(resp, ErrorResponse)
     assert resp.error == "rate_limited"

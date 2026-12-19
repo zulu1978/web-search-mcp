@@ -80,6 +80,24 @@ _logger = logging.getLogger("web-search-mcp")
 _logger.addHandler(_handler)
 _logger.setLevel(logging.DEBUG)
 
+
+def _error_tool_result(error_resp: ErrorResponse, meta: dict[str, Any]) -> ToolResult:
+    """Build the standard ``is_error=True`` ``ToolResult`` from an ``ErrorResponse``.
+
+    Every MCP tool returns the same shape on failure: a ``TextContent`` of
+    ``f"Error: {error} - {details}"``, a ``structured_content`` error dict, and
+    ``is_error=True``. Centralizing this keeps the per-tool error returns DRY.
+    """
+    return ToolResult(
+        content=[
+            TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
+        ],
+        structured_content={"error": error_resp.error, "details": error_resp.details},
+        meta=meta | {"success": False},
+        is_error=True,
+    )
+
+
 mcp = FastMCP("OmniSearch")
 
 # ─────────────────────────────────────────────────────────────
@@ -224,14 +242,7 @@ def search_web(
                 result = _run_exa()
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"provider": provider, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"provider": provider})
 
         markdown_content = _lazy_import(
             "web_search_mcp.search.ddg", "format_search_results_markdown"
@@ -258,14 +269,7 @@ def search_web(
             f"{e}. Try reducing max_results, switching search_type, "
             "or using a more specific query.",
         )
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"provider": provider, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"provider": provider})
 
 
 @mcp.tool(
@@ -332,12 +336,7 @@ def fetch_page(
     )
 
     if isinstance(result, ErrorResponse):
-        return ToolResult(
-            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
-            structured_content={"error": result.error, "details": result.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(result, {"url": url})
 
     content_text = result.content if result.content else ""
     return ToolResult(
@@ -410,11 +409,8 @@ def search_linkedin(
     )
 
     if isinstance(result, ErrorResponse):
-        return ToolResult(
-            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
-            structured_content={"error": result.error, "details": result.details},
-            meta={"query": query, "content_type": content_type, "depth": depth, "success": False},
-            is_error=True,
+        return _error_tool_result(
+            result, {"query": query, "content_type": content_type, "depth": depth}
         )
 
     if response_format == "markdown":
@@ -502,14 +498,7 @@ def search_hackernews(
     """
     if not query or not query.strip():
         error_resp = format_error("Query cannot be empty")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
     # Validate date formats before calling search
     if from_date or to_date:
@@ -518,16 +507,7 @@ def search_hackernews(
                 "Both from_date and to_date are required",
                 details="Provide both dates or neither (YYYY-MM-DD format).",
             )
-            return ToolResult(
-                content=[
-                    TextContent(
-                        type="text", text=f"Error: {error_resp.error} - {error_resp.details}"
-                    )
-                ],
-                structured_content={"error": error_resp.error, "details": error_resp.details},
-                meta={"query": query, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(error_resp, {"query": query})
         # Validate date format
         try:
             from web_search_mcp._utils.formatting import date_to_unix
@@ -536,16 +516,7 @@ def search_hackernews(
             date_to_unix(to_date)
         except (ValueError, TypeError) as e:
             error_resp = format_error("Invalid date format", details=f"Expected YYYY-MM-DD. {e}")
-            return ToolResult(
-                content=[
-                    TextContent(
-                        type="text", text=f"Error: {error_resp.error} - {error_resp.details}"
-                    )
-                ],
-                structured_content={"error": error_resp.error, "details": error_resp.details},
-                meta={"query": query, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(error_resp, {"query": query})
 
     try:
         hn_results = _lazy_import("web_search_mcp.social.hackernews", "search_hackernews")(
@@ -579,14 +550,7 @@ def search_hackernews(
             error_resp = format_error("Invalid date format", details=str(e))
         else:
             error_resp = format_error(f"Hacker News search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -650,12 +614,7 @@ def search_arxiv(
     )
 
     if isinstance(result, ErrorResponse):
-        return ToolResult(
-            content=[TextContent(type="text", text=f"Error: {result.error} - {result.details}")],
-            structured_content={"error": result.error, "details": result.details},
-            meta={"query": query, "sort_by": sort_by, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(result, {"query": query, "sort_by": sort_by})
 
     return ToolResult(
         content=[TextContent(type="text", text=result)],
@@ -717,14 +676,7 @@ def search_wikipedia(
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"query": query, "max_results": max_results, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"query": query, "max_results": max_results})
 
         return ToolResult(
             content=[TextContent(type="text", text=result)],
@@ -734,14 +686,7 @@ def search_wikipedia(
     except Exception as e:
         _logger.exception("Wikipedia search failed")
         error_resp = format_error(f"Wikipedia search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -803,14 +748,7 @@ def search_github(
     """
     if not query or not query.strip():
         error_resp = format_error("Query cannot be empty")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
     try:
         items = _lazy_import("web_search_mcp.social.github", "search_github")(
@@ -839,14 +777,7 @@ def search_github(
     except Exception as e:
         _logger.exception("GitHub search failed")
         error_resp = format_error(f"GitHub search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -923,14 +854,7 @@ def fetch_github_comments(
     except Exception as e:
         _logger.exception("fetch_github_comments failed")
         error_resp = format_error(f"Failed to fetch comments: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -974,14 +898,7 @@ def fetch_github_thread(url: str) -> ToolResult:
         result = _lazy_import("web_search_mcp.social.github", "fetch_github_thread_impl")(url)
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url})
 
         return ToolResult(
             content=[TextContent(type="text", text=result)],
@@ -991,14 +908,7 @@ def fetch_github_thread(url: str) -> ToolResult:
     except Exception as e:
         _logger.exception("fetch_github_thread failed")
         error_resp = format_error(f"Failed to fetch thread: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1081,14 +991,7 @@ def search_x(
     except Exception as e:
         _logger.exception("X search failed")
         error_resp = format_error(f"X search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1153,13 +1056,8 @@ def search_digg(
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
-                is_error=True,
+            return _error_tool_result(
+                result, {"query": query, "time_range": time_range, "depth": depth}
             )
 
         if response_format == "markdown":
@@ -1190,14 +1088,7 @@ def search_digg(
     except Exception as e:
         _logger.exception("Digg search failed")
         error_resp = format_error(f"Digg search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1262,13 +1153,8 @@ def search_techmeme(
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
-                is_error=True,
+            return _error_tool_result(
+                result, {"query": query, "time_range": time_range, "depth": depth}
             )
 
         if response_format == "markdown":
@@ -1298,14 +1184,7 @@ def search_techmeme(
     except Exception as e:
         _logger.exception("Techmeme search failed")
         error_resp = format_error(f"Techmeme search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1368,13 +1247,8 @@ def search_polymarket(
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"query": query, "time_range": time_range, "depth": depth, "success": False},
-                is_error=True,
+            return _error_tool_result(
+                result, {"query": query, "time_range": time_range, "depth": depth}
             )
 
         if response_format == "markdown":
@@ -1404,14 +1278,7 @@ def search_polymarket(
     except Exception as e:
         _logger.exception("Polymarket search failed")
         error_resp = format_error(f"Polymarket search failed: {e}")
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 # ---------------------------------------------------------------------------
@@ -1449,14 +1316,7 @@ def read_hackernews_thread(item: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"item": item, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"item": item, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1473,14 +1333,7 @@ def read_hackernews_thread(item: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_hackernews_thread failed")
         error_resp = format_error("read_hackernews_thread failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"item": item, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"item": item})
 
 
 @mcp.tool(
@@ -1513,14 +1366,7 @@ def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1537,14 +1383,7 @@ def read_reddit(url: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_reddit failed")
         error_resp = format_error("read_reddit failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -1573,14 +1412,7 @@ def read_linkedin_post(url: str) -> ToolResult:
         result = _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_post")(url=url)
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url})
 
         return ToolResult(
             content=[
@@ -1594,14 +1426,7 @@ def read_linkedin_post(url: str) -> ToolResult:
     except Exception as e:
         _logger.exception("read_linkedin_post failed")
         error_resp = format_error("read_linkedin_post failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -1630,14 +1455,7 @@ def read_linkedin_profile(url: str) -> ToolResult:
         result = _lazy_import("web_search_mcp.sources.linkedin", "read_linkedin_profile")(url=url)
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url})
 
         return ToolResult(
             content=[
@@ -1651,14 +1469,7 @@ def read_linkedin_profile(url: str) -> ToolResult:
     except Exception as e:
         _logger.exception("read_linkedin_profile failed")
         error_resp = format_error("read_linkedin_profile failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -1690,14 +1501,7 @@ def read_x_thread(url: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1714,14 +1518,7 @@ def read_x_thread(url: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_x_thread failed")
         error_resp = format_error("read_x_thread failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -1753,14 +1550,7 @@ def read_x_replies(url: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"url": url, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"url": url, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1777,14 +1567,7 @@ def read_x_replies(url: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_x_replies failed")
         error_resp = format_error("read_x_replies failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url": url, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url": url})
 
 
 @mcp.tool(
@@ -1816,14 +1599,7 @@ def read_x_timeline(handle: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"handle": handle, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"handle": handle, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1840,14 +1616,7 @@ def read_x_timeline(handle: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_x_timeline failed")
         error_resp = format_error("read_x_timeline failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"handle": handle, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"handle": handle})
 
 
 @mcp.tool(
@@ -1880,14 +1649,7 @@ def search_appstore(name: str, country: str = "us", depth: Depth = "default") ->
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"name": name, "country": country, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"name": name, "country": country, "depth": depth})
 
         return ToolResult(
             content=[
@@ -1904,14 +1666,7 @@ def search_appstore(name: str, country: str = "us", depth: Depth = "default") ->
     except Exception as e:
         _logger.exception("search_appstore failed")
         error_resp = format_error("search_appstore failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"name": name, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"name": name})
 
 
 @mcp.tool(
@@ -1950,19 +1705,14 @@ def read_appstore(
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={
+            return _error_tool_result(
+                result,
+                {
                     "url_or_id": url_or_id,
                     "country": country,
                     "sort": sort,
                     "depth": depth,
-                    "success": False,
                 },
-                is_error=True,
             )
 
         return ToolResult(
@@ -1986,14 +1736,7 @@ def read_appstore(
     except Exception as e:
         _logger.exception("read_appstore failed")
         error_resp = format_error("read_appstore failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"url_or_id": url_or_id, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"url_or_id": url_or_id})
 
 
 @mcp.tool(
@@ -2025,14 +1768,7 @@ def search_reddit(query: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"query": query, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"query": query, "depth": depth})
 
         return ToolResult(
             content=[
@@ -2049,14 +1785,7 @@ def search_reddit(query: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("search_reddit failed")
         error_resp = format_error("search_reddit failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"query": query, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"query": query})
 
 
 @mcp.tool(
@@ -2089,13 +1818,8 @@ def read_subreddit_posts(subreddit: str, sort: str = "hot", depth: Depth = "defa
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"subreddit": subreddit, "sort": sort, "depth": depth, "success": False},
-                is_error=True,
+            return _error_tool_result(
+                result, {"subreddit": subreddit, "sort": sort, "depth": depth}
             )
 
         return ToolResult(
@@ -2113,14 +1837,7 @@ def read_subreddit_posts(subreddit: str, sort: str = "hot", depth: Depth = "defa
     except Exception as e:
         _logger.exception("read_subreddit_posts failed")
         error_resp = format_error("read_subreddit_posts failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"subreddit": subreddit, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"subreddit": subreddit})
 
 
 @mcp.tool(
@@ -2152,14 +1869,7 @@ def read_reddit_user(handle: str, depth: Depth = "default") -> ToolResult:
         )
 
         if isinstance(result, ErrorResponse):
-            return ToolResult(
-                content=[
-                    TextContent(type="text", text=f"Error: {result.error} - {result.details}")
-                ],
-                structured_content={"error": result.error, "details": result.details},
-                meta={"handle": handle, "depth": depth, "success": False},
-                is_error=True,
-            )
+            return _error_tool_result(result, {"handle": handle, "depth": depth})
 
         return ToolResult(
             content=[
@@ -2176,14 +1886,7 @@ def read_reddit_user(handle: str, depth: Depth = "default") -> ToolResult:
     except Exception as e:
         _logger.exception("read_reddit_user failed")
         error_resp = format_error("read_reddit_user failed", str(e))
-        return ToolResult(
-            content=[
-                TextContent(type="text", text=f"Error: {error_resp.error} - {error_resp.details}")
-            ],
-            structured_content={"error": error_resp.error, "details": error_resp.details},
-            meta={"handle": handle, "success": False},
-            is_error=True,
-        )
+        return _error_tool_result(error_resp, {"handle": handle})
 
 
 def main() -> None:

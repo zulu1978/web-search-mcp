@@ -53,6 +53,9 @@ server.log
 mcp.json
 opencode.json
 
+# Claude Code (local-only per-project settings)
+.claude/settings.local.json
+
 # Python testing
 .pytest_cache/
 .coverage

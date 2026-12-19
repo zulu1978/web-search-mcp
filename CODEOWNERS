@@ -1,0 +1,10 @@
+# CODEOWNERS — web-search-mcp
+# Syed works alone on this repo; no external reviewer gate is enforced.
+# Files that decide what passes are owned here so GitLab can require
+# code-owner review if that protection is ever turned on.
+
+/.github/ @sydasif
+/.claude/ @sydasif
+/scripts/check.sh @sydasif
+/pyproject.toml @sydasif
+/uv.lock @sydasif

@@ -1,0 +1,14 @@
+stages:
+  - check
+
+check:
+  stage: check
+  image: python:3.11-slim
+  before_script:
+    - pip install uv
+    - uv sync --frozen
+  script:
+    - ./scripts/check.sh
+  only:
+    - merge_requests
+    - main

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "mcp__plugin_web-search_OmniSearch__*",
+      "mcp__plugin_context7_context7__*",
+      "Bash(uv sync *)",
+      "Bash(uv add *)",
+      "Bash(uv run *)",
+      "Bash(uv run pytest*)",
+      "Bash(uv run ruff*)",
+      "Bash(uv run mypy*)",
+      "Bash(uv version *)",
+      "Bash(uv tree *)",
+      "Bash(git status *)",
+      "Bash(git log *)",
+      "Bash(git diff *)",
+      "Bash(git branch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git stash *)",
+      "Bash(gh api *)",
+      "Bash(gh pr *)",
+      "Bash(gh issue *)"
+    ],
+    "deny": [
+      "Edit(./.claude/hooks/on-stop.sh)",
+      "Write(./.claude/hooks/on-stop.sh)",
+      "Edit(./.claude/settings.json)",
+      "Write(./.claude/settings.json)",
+      "Edit(./scripts/check.sh)",
+      "Write(./scripts/check.sh)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./credentials*)",
+      "Read(./.git/**)",
+      "Bash(git reset --hard *)",
+      "Bash(git push --force *)",
+      "Bash(git tag *)",
+      "Bash(git commit --amend *)",
+      "Bash(git commit -am *)",
+      "Bash(rm -rf *)"
+    ],
+    "defaultMode": "default"
+  }
+}

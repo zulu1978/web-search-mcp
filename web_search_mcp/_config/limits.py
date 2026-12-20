@@ -19,6 +19,14 @@ DEPTH_LIMITS: dict[str, dict[str, int]] = {
     "monid_subreddit": {"quick": 5, "default": 10, "deep": 25},
     # Monid /free/reddit/comments (read_reddit): the endpoint caps at 25 comments
     "monid_comments": {"quick": 5, "default": 15, "deep": 25},
+    # Monid Free TikTok API (provider "sft"); endpoint caps: search 20, videos 10, comments 20
+    "monid_tiktok_search": {"quick": 5, "default": 10, "deep": 20},
+    "monid_tiktok_videos": {"quick": 3, "default": 5, "deep": 10},
+    "monid_tiktok_comments": {"quick": 5, "default": 10, "deep": 20},
+    # Monid Free YouTube API (provider "sft"); endpoint caps: search 10, comments 20, videos 10
+    "monid_youtube_search": {"quick": 5, "default": 10, "deep": 10},
+    "monid_youtube_comments": {"quick": 5, "default": 10, "deep": 20},
+    "monid_youtube_channel_videos": {"quick": 3, "default": 5, "deep": 10},
 }
 
 ENRICH_LIMITS: dict[str, dict[str, int]] = {

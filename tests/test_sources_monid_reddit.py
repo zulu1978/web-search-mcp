@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from web_search_mcp._models.responses import ErrorResponse, SearchResponse
+from web_search_mcp.sources import monid_base as base_mod
 from web_search_mcp.sources import monid_reddit as mod
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -51,7 +52,7 @@ class _FakeClient:
 
 def _stub(monkeypatch: pytest.MonkeyPatch, status: int, payload: object) -> _FakeClient:
     client = _FakeClient(status, payload)
-    monkeypatch.setattr(mod, "get_json_client", lambda timeout=15.0: client)
+    monkeypatch.setattr(base_mod, "get_json_client", lambda timeout=15.0: client)
     return client
 
 
@@ -189,7 +190,7 @@ class _SeqClient:
 
 def _stub_seq(monkeypatch: pytest.MonkeyPatch, responses: list[tuple[int, object]]) -> _SeqClient:
     client = _SeqClient(responses)
-    monkeypatch.setattr(mod, "get_json_client", lambda timeout=15.0: client)
+    monkeypatch.setattr(base_mod, "get_json_client", lambda timeout=15.0: client)
     return client
 
 

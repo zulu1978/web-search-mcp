@@ -1,36 +1,36 @@
 """Monid Free Reddit API — search, subreddit posts, and user profiles.
 
-Calls Monid's ``POST /v1/run`` (provider ``sft``) for the free Reddit endpoints:
-``/free/reddit/search``, ``/free/reddit/subreddit-posts`` and ``/free/reddit/user``.
-Free tier: 50 calls/hour, 200/day (resets 00:00 UTC); every list call is bounded by
-``limit``. Requires ``MONID_API_KEY`` (free at app.monid.ai — new accounts get $1
-credit, no card; no Reddit app/OAuth/approval).
+Calls Monid's ``POST /v1/run`` (provider ``sft``) through the shared
+``monid_base`` transport for the free Reddit endpoints: ``/free/reddit/search``,
+``/free/reddit/subreddit-posts`` and ``/free/reddit/user`` (plus ``post`` and
+``comments`` for ``read_reddit``). Free tier: 50 calls/hour, 200/day shared
+across the sft social tools (resets 00:00 UTC); every list call is bounded by
+``limit``. Requires ``MONID_API_KEY`` (free at app.monid.ai — new accounts get
+$1 credit, no card; no Reddit app/OAuth/approval).
 
-User input is sent only inside the JSON body to the fixed Monid base URL — this
-server never fetches a user-supplied URL, so there is no SSRF surface here.
+User input is sent only inside the JSON body to the fixed Monid base URL —
+this server never fetches a user-supplied URL, so there is no SSRF surface.
 
 Monid is an external per-call API (not MIT-ported code); see THIRD_PARTY_LICENSES.md.
 """
 
 from __future__ import annotations
 
-import os
 import re
 from typing import Any
 from urllib.parse import urlsplit
 
-import httpx
-
 from .._config.limits import DEPTH_LIMITS
-from .._http.client import get_json_client
 from .._models.responses import ErrorResponse, SearchResponse, SearchResult
 from .._utils.formatting import format_search_response_markdown
-from .._utils.rate_limiter import RateLimiter
 from . import base
-
-MONID_BASE = "https://api.monid.ai/v1"
-MONID_PROVIDER = "sft"
-KEY_ENV = "MONID_API_KEY"
+from .monid_base import (  # noqa: F401  (re-exported for backward-compatible imports)
+    classify_http_status,
+    classify_provider_status,
+    classify_run_status,
+    extract_output_payload,
+    post_run,
+)
 
 SEARCH_ENDPOINT = "/free/reddit/search"
 SUBREDDIT_ENDPOINT = "/free/reddit/subreddit-posts"
@@ -47,135 +47,10 @@ COMMENTS_MAX = 25
 # A reddit.com/.../comments/<id>/ path; the post id is the base36 id after /comments/.
 _COMMENT_PATH = re.compile(r"/comments/([a-z0-9]+)/")
 
-_limiter = RateLimiter(requests_per_minute=50)  # free-tier ceiling (50/hour, 200/day)
-
 
 # ─────────────────────────────────────────────────────────────
-# Pure logic functions (extracted for testability)
+# Item converters (pure logic)
 # ─────────────────────────────────────────────────────────────
-
-
-def classify_http_status(status: int) -> tuple[str, str] | None:
-    """Classify HTTP status code to error code and message.
-
-    Pure function - no I/O, no side effects.
-    Returns (error_code, message) or None if status is OK (200).
-    """
-    if status == 401:
-        return ("auth_failed", "Monid rejected the API key (HTTP 401)")
-    if status == 402:
-        return ("blocked", "Monid: insufficient balance (HTTP 402)")
-    if status == 429:
-        return ("rate_limited", "Monid rate limit (HTTP 429)")
-    if status == 404:
-        # Monid's documented no-match answer: `/v1/run` returns transport 404
-        # with a COMPLETED envelope and `providerResponse.httpStatus == 404`
-        # when a search finds nothing (see /v1/inspect). Map it to not_found,
-        # not upstream_error — it is a normal "no results" condition.
-        return ("not_found", "Monid found no match (HTTP 404)")
-    if status != 200:
-        return ("upstream_error", f"Monid answered HTTP {status}")
-    return None
-
-
-def classify_run_status(run_status: str | None, data: dict[str, Any]) -> tuple[str, str] | None:
-    """Classify Monid run lifecycle status.
-
-    Pure function - no I/O, no side effects.
-    Returns (error_code, message) or None if status is OK.
-    """
-    if run_status == "FAILED":
-        return ("upstream_error", "Monid run failed (infrastructure error)")
-    if run_status in ("BLOCKED", "STOPPED", "TIMED_OUT"):
-        reason = data.get("reason") or "no output returned"
-        return ("upstream_error", f"Monid run {run_status}: {reason}")
-    if run_status not in (None, "COMPLETED"):
-        return ("upstream_error", f"Monid run status {run_status!r}")
-    return None
-
-
-def classify_provider_status(provider: dict[str, Any]) -> tuple[str, str] | None:
-    """Classify Monid provider response status.
-
-    Pure function - no I/O, no side effects.
-    Returns (error_code, message) or None if status is OK.
-    """
-    pstatus = provider.get("httpStatus")
-    if pstatus == 404:
-        return ("not_found", "Monid found no match (HTTP 404)")
-    if pstatus == 429:
-        return ("rate_limited", "Monid provider rate limit (HTTP 429)")
-    if isinstance(pstatus, int) and pstatus >= 400:
-        err = provider.get("error") or {}
-        return (
-            "upstream_error",
-            f"Monid provider error HTTP {pstatus}: {err.get('message', '')}",
-        )
-    return None
-
-
-def extract_output_payload(data: dict[str, Any]) -> Any:
-    """Extract output from Monid response data.
-
-    Pure function - no I/O, no side effects.
-    """
-    return data.get("output")
-
-
-# ─────────────────────────────────────────────────────────────
-# Effect functions (I/O operations)
-# ─────────────────────────────────────────────────────────────
-
-
-def _post_run(endpoint: str, input_: dict[str, Any]) -> Any:
-    """POST ``/v1/run`` and return the provider ``output``, or raise :class:`SourceError`.
-
-    Maps the Monid run contract onto the server's taxonomy: a missing/invalid key
-    is ``auth_failed``/``config``; the run lifecycle (``status``) and the provider
-    HTTP status (``providerResponse.httpStatus``) are both checked, so a 404 "no
-    match" is ``not_found``, a 429 is ``rate_limited`` and anything else non-2xx is
-    ``upstream_error``. Provider errors are not billed by Monid.
-    """
-    key = os.environ.get(KEY_ENV, "").strip()
-    if not key:
-        raise base.SourceError("config", f"{KEY_ENV} is not set (free key at app.monid.ai)")
-    _limiter.acquire()
-    client = get_json_client(timeout=30.0)
-    try:
-        response = client.post(
-            f"{MONID_BASE}/run",
-            json={"provider": MONID_PROVIDER, "endpoint": endpoint, "input": input_},
-            headers={"Authorization": f"Bearer {key}"},
-        )
-    except httpx.TransportError as exc:
-        raise base.SourceError("network_error", f"api.monid.ai: network error: {exc}") from None
-
-    # Classify HTTP status (pure)
-    http_error = classify_http_status(response.status_code)
-    if http_error:
-        raise base.SourceError(*http_error)
-
-    try:
-        response_data = response.json()
-    except ValueError:
-        raise base.SourceError("upstream_error", "Monid returned invalid JSON") from None
-    if not isinstance(response_data, dict):
-        raise base.SourceError("upstream_error", "Monid returned an unexpected response")
-
-    # Classify run status (pure)
-    run_status = response_data.get("status")
-    run_error = classify_run_status(run_status, response_data)
-    if run_error:
-        raise base.SourceError(*run_error)
-
-    # Classify provider status (pure)
-    provider = response_data.get("providerResponse") or {}
-    provider_error = classify_provider_status(provider)
-    if provider_error:
-        raise base.SourceError(*provider_error)
-
-    # Extract output (pure)
-    return extract_output_payload(response_data)
 
 
 def _post_item(post: dict[str, Any]) -> SearchResult:
@@ -274,6 +149,11 @@ def _comment_item(comment: dict[str, Any], post_id: str | None) -> SearchResult:
     return SearchResult(title=author, href=url, url=url, body=body)
 
 
+# ─────────────────────────────────────────────────────────────
+# Tool functions
+# ─────────────────────────────────────────────────────────────
+
+
 def search_reddit(query: str, depth: str = "default") -> SearchResponse | ErrorResponse:
     """Search Reddit posts by keyword across every subreddit (Monid free API).
 
@@ -291,7 +171,7 @@ def search_reddit(query: str, depth: str = "default") -> SearchResponse | ErrorR
         )
     cap = DEPTH_LIMITS["monid_search"].get(depth, DEPTH_LIMITS["monid_search"]["default"])
     try:
-        out = _post_run(SEARCH_ENDPOINT, {"query": query, "limit": max(1, min(cap, SEARCH_MAX))})
+        out = post_run(SEARCH_ENDPOINT, {"query": query, "limit": max(1, min(cap, SEARCH_MAX))})
         posts = out.get("posts", []) if isinstance(out, dict) else []
         results = [_post_item(p) for p in posts if isinstance(p, dict)]
         return SearchResponse(
@@ -324,7 +204,7 @@ def read_subreddit_posts(
         )
     cap = DEPTH_LIMITS["monid_subreddit"].get(depth, DEPTH_LIMITS["monid_subreddit"]["default"])
     try:
-        out = _post_run(
+        out = post_run(
             SUBREDDIT_ENDPOINT,
             {"subreddit": subreddit, "sort": sort, "limit": max(1, min(cap, SUBREDDIT_MAX))},
         )
@@ -353,7 +233,7 @@ def read_reddit_user(handle: str, depth: str = "default") -> SearchResponse | Er
             base.SourceError("usage", "Expected a username or profile URL")
         )
     try:
-        out = _post_run(USER_ENDPOINT, {"handle": handle})
+        out = post_run(USER_ENDPOINT, {"handle": handle})
         if not isinstance(out, dict):
             return base.to_error_response(
                 base.SourceError("upstream_error", "Monid returned no user profile")
@@ -388,13 +268,13 @@ def read_reddit(url: str, max_items: int = 50) -> SearchResponse | ErrorResponse
         )
     limit = max(1, min(max_items, COMMENTS_MAX))
     try:
-        post_out = _post_run(POST_ENDPOINT, {"post": url})
+        post_out = post_run(POST_ENDPOINT, {"post": url})
     except base.SourceError as exc:
         return base.to_error_response(exc)
     if not isinstance(post_out, dict):
         return base.to_error_response(base.SourceError("not_found", f"Monid has no post for {url}"))
     try:
-        comments_out = _post_run(COMMENTS_ENDPOINT, {"post": url, "limit": limit})
+        comments_out = post_run(COMMENTS_ENDPOINT, {"post": url, "limit": limit})
     except base.SourceError as exc:
         if exc.code != "not_found":
             return base.to_error_response(exc)
@@ -405,6 +285,11 @@ def read_reddit(url: str, max_items: int = 50) -> SearchResponse | ErrorResponse
     return SearchResponse(
         query=url, search_type="text", total_results=len(results), results=results
     )
+
+
+# ─────────────────────────────────────────────────────────────
+# Markdown formatters
+# ─────────────────────────────────────────────────────────────
 
 
 def format_reddit_search_markdown(result: SearchResponse) -> str:

@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.9] - 2026-12-20
+
+### Added
+
+- **Monid Free TikTok API** (6 tools, provider `sft`, `$0.00`): `search_tiktok` (with `sort_by`/`posted_within`), `read_tiktok_profile`, `read_tiktok_videos`, `read_tiktok_video`, `read_tiktok_comments`, `read_tiktok_transcript`.
+- **Monid Free YouTube API** (6 tools, provider `sft`, `$0.00`): `search_youtube`, `read_youtube_video`, `read_youtube_transcript` (with `language`), `read_youtube_comments`, `read_youtube_channel`, `read_youtube_channel_videos`.
+- **Shared Monid transport** `web_search_mcp/sources/monid_base.py`: one `post_run` (`POST /v1/run`), the `classify_*` classifiers and a single `monid_limiter` for the whole provider. `monid_reddit.py` refactored onto it (its transport/classifiers removed; `classify_*`/`extract_output_payload` re-exported for backward compatibility).
+- Tool count is now 37 (was 25). New `DEPTH_LIMITS` keys: `monid_tiktok_search/videos/comments`, `monid_youtube_search/comments/channel_videos`. New tests `tests/test_sources_monid_tiktok.py` / `test_sources_monid_youtube.py`; formatter + tool-surface tests extended.
+
+### Changed
+
+- Every Monid call now routes through the shared `monid_base` transport and one shared rate limiter (free tier: 50/hour, 200/day shared across the sft social tools).
+
 ## [0.12.8] - 2026-12-19
 
 ### Changed

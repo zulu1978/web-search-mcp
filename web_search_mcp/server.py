@@ -126,6 +126,8 @@ mcp.add_middleware(
                 "search_techmeme",
                 "search_polymarket",
                 "search_reddit",
+                "search_tiktok",
+                "search_youtube",
                 "search_appstore",
             ],
         ),
@@ -1887,6 +1889,610 @@ def read_reddit_user(handle: str, depth: Depth = "default") -> ToolResult:
         _logger.exception("read_reddit_user failed")
         error_resp = format_error("read_reddit_user failed", str(e))
         return _error_tool_result(error_resp, {"handle": handle})
+
+
+# ─────────────────────────────────────────────────────────────
+# Monid Free TikTok API tools
+# ─────────────────────────────────────────────────────────────
+
+
+@mcp.tool(
+    name="search_tiktok",
+    annotations={
+        "title": "Search TikTok",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def search_tiktok(
+    query: str,
+    sort_by: str = "relevance",
+    posted_within: str | None = None,
+    depth: Depth = "default",
+) -> ToolResult:
+    """Search TikTok videos by keyword (Monid free API, no request goes to tiktok.com).
+
+    Args:
+        query: What to search TikTok videos for.
+        sort_by: ``relevance`` (default), ``most-liked`` or ``date-posted``.
+        posted_within: A rolling window (``yesterday``/``this-week``/``this-month``/
+            ``last-3-months``/``last-6-months``); omit for any time.
+        depth: How many videos to return (quick/default/deep; capped at 20).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted videos
+        - structured_content: SearchResponse model dump
+        - meta: Query, sort_by, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "search_tiktok")(
+            query=query, sort_by=sort_by, posted_within=posted_within, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"query": query, "sort_by": sort_by, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_search_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"query": query, "sort_by": sort_by, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("search_tiktok failed")
+        error_resp = format_error("search_tiktok failed", str(e))
+        return _error_tool_result(error_resp, {"query": query})
+
+
+@mcp.tool(
+    name="read_tiktok_profile",
+    annotations={
+        "title": "Read TikTok profile",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_tiktok_profile(handle: str) -> ToolResult:
+    """Read a public TikTok account's profile (Monid free API).
+
+    Args:
+        handle: A username, ``@username`` or a TikTok profile URL.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted profile
+        - structured_content: SearchResponse model dump
+        - meta: Handle, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "read_tiktok_profile")(
+            handle=handle
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"handle": handle})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_profile_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"handle": handle, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_tiktok_profile failed")
+        error_resp = format_error("read_tiktok_profile failed", str(e))
+        return _error_tool_result(error_resp, {"handle": handle})
+
+
+@mcp.tool(
+    name="read_tiktok_videos",
+    annotations={
+        "title": "Read TikTok videos",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_tiktok_videos(handle: str, depth: Depth = "default") -> ToolResult:
+    """Read a TikTok account's latest videos (Monid free API).
+
+    Args:
+        handle: A username, ``@username`` or a TikTok profile URL.
+        depth: How many videos to return (quick/default/deep; capped at 10).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted videos
+        - structured_content: SearchResponse model dump
+        - meta: Handle, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "read_tiktok_videos")(
+            handle=handle, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"handle": handle, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_videos_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"handle": handle, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_tiktok_videos failed")
+        error_resp = format_error("read_tiktok_videos failed", str(e))
+        return _error_tool_result(error_resp, {"handle": handle})
+
+
+@mcp.tool(
+    name="read_tiktok_video",
+    annotations={
+        "title": "Read TikTok video",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_tiktok_video(video: str) -> ToolResult:
+    """Read one TikTok video's details (Monid free API).
+
+    Args:
+        video: A TikTok video URL or numeric id.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted video
+        - structured_content: SearchResponse model dump
+        - meta: Video, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "read_tiktok_video")(
+            video=video
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_video_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_tiktok_video failed")
+        error_resp = format_error("read_tiktok_video failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+@mcp.tool(
+    name="read_tiktok_comments",
+    annotations={
+        "title": "Read TikTok comments",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_tiktok_comments(video: str, depth: Depth = "default") -> ToolResult:
+    """Read the top-level comments on a TikTok video (Monid free API).
+
+    Args:
+        video: A TikTok video URL or numeric id.
+        depth: How many comments to return (quick/default/deep; capped at 20).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted comments
+        - structured_content: SearchResponse model dump
+        - meta: Video, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "read_tiktok_comments")(
+            video=video, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_comments_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_tiktok_comments failed")
+        error_resp = format_error("read_tiktok_comments failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+@mcp.tool(
+    name="read_tiktok_transcript",
+    annotations={
+        "title": "Read TikTok transcript",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_tiktok_transcript(video: str) -> ToolResult:
+    """Read a TikTok video's transcript (captions) (Monid free API).
+
+    Args:
+        video: A TikTok video URL or numeric id.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted transcript
+        - structured_content: SearchResponse model dump
+        - meta: Video, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_tiktok", "read_tiktok_transcript")(
+            video=video
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_tiktok", "format_tiktok_transcript_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_tiktok_transcript failed")
+        error_resp = format_error("read_tiktok_transcript failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+# ─────────────────────────────────────────────────────────────
+# Monid Free YouTube API tools
+# ─────────────────────────────────────────────────────────────
+
+
+@mcp.tool(
+    name="search_youtube",
+    annotations={
+        "title": "Search YouTube",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def search_youtube(query: str, depth: Depth = "default") -> ToolResult:
+    """Search YouTube videos by keyword (Monid free API, no request goes to youtube.com).
+
+    Args:
+        query: What to search YouTube videos for.
+        depth: How many videos to return (quick/default/deep; capped at 10).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted videos
+        - structured_content: SearchResponse model dump
+        - meta: Query, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_youtube", "search_youtube")(
+            query=query, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"query": query, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube", "format_youtube_search_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"query": query, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("search_youtube failed")
+        error_resp = format_error("search_youtube failed", str(e))
+        return _error_tool_result(error_resp, {"query": query})
+
+
+@mcp.tool(
+    name="read_youtube_video",
+    annotations={
+        "title": "Read YouTube video",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_youtube_video(video: str) -> ToolResult:
+    """Read one YouTube video's details (Monid free API).
+
+    Args:
+        video: A watch / youtu.be / shorts URL or the 11-character id.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted video
+        - structured_content: SearchResponse model dump
+        - meta: Video, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_youtube", "read_youtube_video")(
+            video=video
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube", "format_youtube_video_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_youtube_video failed")
+        error_resp = format_error("read_youtube_video failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+@mcp.tool(
+    name="read_youtube_transcript",
+    annotations={
+        "title": "Read YouTube transcript",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_youtube_transcript(video: str, language: str | None = None) -> ToolResult:
+    """Read a YouTube video's transcript (captions) (Monid free API).
+
+    Args:
+        video: A watch / youtu.be / shorts URL or the 11-character id.
+        language: A two-letter caption language code (e.g. ``en``); omit for the
+            video's own language.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted transcript
+        - structured_content: SearchResponse model dump
+        - meta: Video, language, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_youtube", "read_youtube_transcript")(
+            video=video, language=language
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video, "language": language})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube",
+                        "format_youtube_transcript_markdown",
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "language": language, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_youtube_transcript failed")
+        error_resp = format_error("read_youtube_transcript failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+@mcp.tool(
+    name="read_youtube_comments",
+    annotations={
+        "title": "Read YouTube comments",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_youtube_comments(video: str, depth: Depth = "default") -> ToolResult:
+    """Read the top-level comments on a YouTube video (Monid free API).
+
+    Args:
+        video: A watch / youtu.be / shorts URL or the 11-character id.
+        depth: How many comments to return (quick/default/deep; capped at 20).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted comments
+        - structured_content: SearchResponse model dump
+        - meta: Video, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_youtube", "read_youtube_comments")(
+            video=video, depth=depth
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"video": video, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube", "format_youtube_comments_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"video": video, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_youtube_comments failed")
+        error_resp = format_error("read_youtube_comments failed", str(e))
+        return _error_tool_result(error_resp, {"video": video})
+
+
+@mcp.tool(
+    name="read_youtube_channel",
+    annotations={
+        "title": "Read YouTube channel",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_youtube_channel(channel: str) -> ToolResult:
+    """Read a YouTube channel's profile (Monid free API).
+
+    Args:
+        channel: A handle (``@name``), a channel URL or a channel id (``UC...``).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted channel
+        - structured_content: SearchResponse model dump
+        - meta: Channel, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.monid_youtube", "read_youtube_channel")(
+            channel=channel
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"channel": channel})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube", "format_youtube_channel_markdown"
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"channel": channel, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_youtube_channel failed")
+        error_resp = format_error("read_youtube_channel failed", str(e))
+        return _error_tool_result(error_resp, {"channel": channel})
+
+
+@mcp.tool(
+    name="read_youtube_channel_videos",
+    annotations={
+        "title": "Read YouTube channel videos",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_youtube_channel_videos(channel: str, depth: Depth = "default") -> ToolResult:
+    """Read a YouTube channel's latest videos (Monid free API).
+
+    Args:
+        channel: A handle (``@name``), a channel URL or a channel id (``UC...``).
+        depth: How many videos to return (quick/default/deep; capped at 10).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted videos
+        - structured_content: SearchResponse model dump
+        - meta: Channel, depth, success status
+    """
+    try:
+        result = _lazy_import(
+            "web_search_mcp.sources.monid_youtube", "read_youtube_channel_videos"
+        )(channel=channel, depth=depth)
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"channel": channel, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import(
+                        "web_search_mcp.sources.monid_youtube",
+                        "format_youtube_channel_videos_markdown",
+                    )(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"channel": channel, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_youtube_channel_videos failed")
+        error_resp = format_error("read_youtube_channel_videos failed", str(e))
+        return _error_tool_result(error_resp, {"channel": channel})
 
 
 def main() -> None:

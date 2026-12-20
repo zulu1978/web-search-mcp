@@ -28,6 +28,18 @@ CONTRACT = [
     ("web_search_mcp.sources.monid_reddit", "format_reddit_user_markdown", "Reddit"),
     ("web_search_mcp.sources.monid_reddit", "format_reddit_thread_markdown", "Reddit"),
     ("web_search_mcp.sources.reddit", "format_reddit_thread_markdown", "Reddit"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_search_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_profile_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_videos_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_video_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_comments_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_tiktok", "format_tiktok_transcript_markdown", "TikTok"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_search_markdown", "YouTube"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_video_markdown", "YouTube"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_transcript_markdown", "YouTube"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_comments_markdown", "YouTube"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_channel_markdown", "YouTube"),
+    ("web_search_mcp.sources.monid_youtube", "format_youtube_channel_videos_markdown", "YouTube"),
 ]
 
 

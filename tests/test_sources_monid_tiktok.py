@@ -58,7 +58,7 @@ def _set_key(monkeypatch: pytest.MonkeyPatch, value: str = "monid_live_test") ->
 _VIDEO: dict[str, Any] = {
     "id": "7665075736742530317",
     "url": "https://www.tiktok.com/@nasa/video/7665075736742530317",
-    "author": "nasa",
+    "author": {"handle": "nasa", "displayName": "NASA"},
     "text": "Look at this amazing footage from the ISS",
     "likes": 100,
     "comments": 5,

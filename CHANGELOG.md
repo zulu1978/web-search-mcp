@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.10] - 2026-12-20
+
+### Fixed
+
+- TikTok video author rendered as a Python dict repr (`@{'handle': 'webloved', ...}`) — Monid returns `author` as `{handle, displayName}`, not a plain string. The converter now handles both dict and string author shapes and renders `@<handle>`. Unit test `tests/test_sources_monid_tiktok.py` updated to the real dict shape so this is pinned.
+
 ## [0.12.9] - 2026-12-20
 
 ### Added

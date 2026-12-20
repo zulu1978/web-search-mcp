@@ -61,8 +61,14 @@ def _video_item(video: dict[str, Any]) -> SearchResult:
     """Convert one Monid TikTok video dict into a :class:`SearchResult`."""
     parts: list[str] = []
     author = video.get("author")
-    if author:
-        parts.append(f"@{author}")
+    if isinstance(author, dict):
+        handle = author.get("handle")
+    elif isinstance(author, str):
+        handle = author.strip() or None
+    else:
+        handle = None
+    if handle:
+        parts.append(f"@{handle}")
     if video.get("views") is not None:
         parts.append(f"{video['views']:,} views")
     if video.get("likes") is not None:
@@ -79,7 +85,7 @@ def _video_item(video: dict[str, Any]) -> SearchResult:
     text = video.get("text")
     body = f"{meta}\n\n{text}" if (meta and text) else (text or meta or None)
     url = video.get("url")
-    title = _snippet(text) or (f"@{author}" if author else None)
+    title = _snippet(text) or handle
     return SearchResult(title=title, href=url, url=url, body=body)
 
 

@@ -29,6 +29,8 @@ All tools come from the OmniSearch MCP server. Use the bare tool names below; th
 | A specific HN story or discussion           | `read_hackernews_thread`                                                                                           | Story + comments via the Algolia HN API; no key                                                                 |
 | A specific LinkedIn post or profile         | `read_linkedin_post`, `read_linkedin_profile`                                                                      | Public pages; no cookies                                                                                        |
 | An app listing or its reviews               | `search_appstore`, `read_appstore`                                                                                 | App Store listings + customer reviews via public iTunes feeds                                                   |
+| A specific YouTube video or channel says X   | `read_youtube_video`, `read_youtube_channel`, `read_youtube_transcript`                                     | Transcript for exact wording; Monid free API, no login                                                          |
+| A specific TikTok says X                     | `read_tiktok_video`, `read_tiktok_comments`                                                                        | Creator and audience reaction; Monid free API, no login                                                        |
 
 Not useful for review: `search_digg`, `search_techmeme`, `search_polymarket`.
 
@@ -74,5 +76,5 @@ Put contradictions first because they are what the user must act on. Omit empty 
 
 - A null result from X, LinkedIn, or a credential-gated tool is not evidence of absence. `search_github` returns nothing without a token or `gh` login; `search_x` needs cookies or an API key; `fetch_github_thread` needs `gh`.
 - `search_github` matches issue and PR titles only and sorts by reactions, so an old popular thread can outrank a newer relevant one. Check `state` and date.
-- `fetch_page` cannot get past paywalls or login walls; report those as unverified. The `read_*` tools are the mitigation for Reddit, X, LinkedIn, and HN, which `fetch_page` cannot reach (login/scrape walls).
+- `fetch_page` cannot get past paywalls or login walls; report those as unverified. The `read_*` tools are the mitigation for Reddit, X, LinkedIn, HN, YouTube, and TikTok, which `fetch_page` cannot reach (login/scrape walls).
 - Read-only means read-only: no file writes, no commits, no edits to the plan.

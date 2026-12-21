@@ -280,3 +280,118 @@ def format_x_replies_markdown(result: SearchResponse) -> str:
 def format_x_timeline_markdown(result: SearchResponse) -> str:
     """Render an X account timeline (``read_x_timeline``) as markdown."""
     return format_search_response_markdown(result, "X", "posts")
+
+
+def read_x_post(url: str) -> SearchResponse | ErrorResponse:
+    """Read a single x.com post at ``url`` via FxTwitter ``GET /2/status/{id}``."""
+    try:
+        post_id = _status_post_id(url)
+        data = _fx_json(f"{FX_API}/status/{post_id}")
+        _check_code(data, "post")
+        status = data.get("status")
+        if not isinstance(status, dict):
+            raise base.SourceError("upstream_error", "FxTwitter returned an unrecognized post")
+        return base.items_response([_status_item(status)], url)
+    except ValueError as exc:
+        return base.to_error_response(base.SourceError("usage", str(exc)))
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+
+
+def read_x_media(handle: str, max_items: int = 30) -> SearchResponse | ErrorResponse:
+    """Read an account's posts with media for ``handle`` via ``GET /2/profile/{handle}/media``."""
+    try:
+        name = parse_handle(handle)
+        if not name:
+            raise ValueError("not an x.com handle or profile URL")
+        if _looks_like_url(handle):
+            validate_url(handle)
+        params = {"count": min(max_items, TIMELINE_PAGE_MAX)}
+        url = f"{FX_API}/profile/{quote(name, safe='')}/media?{urlencode(params)}"
+        data = _fx_json(url)
+        _check_code(data, "media")
+        results = data.get("results")
+        if not isinstance(results, list):
+            raise base.SourceError(
+                "upstream_error", "FxTwitter returned an unrecognized media timeline"
+            )
+        kept = []
+        for status in results:
+            if not isinstance(status, dict):
+                continue
+            owner = _timeline_owner(status)
+            if (owner or "").casefold() == name.casefold():
+                kept.append(_status_item(status))
+        return base.items_response(kept[:max_items], handle)
+    except ValueError as exc:
+        return base.to_error_response(base.SourceError("usage", str(exc)))
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+
+
+def read_x_trends(count: int = 20) -> SearchResponse | ErrorResponse:
+    """Read trending topics via FxTwitter ``GET /2/trends?count=N`` (count clamped 1..50)."""
+    try:
+        n = int(count)
+    except (TypeError, ValueError):
+        n = 20
+    n = min(50, max(1, n))
+    url = f"{FX_API}/trends?count={n}"
+    try:
+        data = _fx_json(url)
+        _check_code(data, "trends")
+        trends = data.get("trends")
+        if not isinstance(trends, list):
+            raise base.SourceError(
+                "upstream_error", "FxTwitter returned an unrecognized trends payload"
+            )
+    except base.SourceError as exc:
+        return base.to_error_response(exc)
+    items = []
+    for trend in trends:
+        if not isinstance(trend, dict):
+            continue
+        name = trend.get("name")
+        if not name:
+            continue
+        items.append(
+            {
+                "title": name,
+                "url": None,
+                "text": trend.get("context") or name,
+                "engagement": {"rank": trend.get("rank")},
+            }
+        )
+    return base.items_response(items, f"trends?count={n}")
+
+
+def format_x_post_markdown(result: SearchResponse) -> str:
+    """Render an X post (``read_x_post``) as markdown."""
+    return format_search_response_markdown(result, "X", "posts")
+
+
+def format_x_trends_markdown(result: SearchResponse) -> str:
+    """Render X trending topics (``read_x_trends``) as markdown."""
+    if not result.results:
+        return f"No X trends found for '{result.query}'."
+    lines = [
+        f"# X Trends for '{result.query}'",
+        f"Found {len(result.results)} trending topics.",
+        "",
+    ]
+    for i, r in enumerate(result.results, 1):
+        rank = (r.engagement or {}).get("rank") if isinstance(r.engagement, dict) else None
+        name = r.title or "Untitled"
+        context = (r.body or "").strip()
+        lines.append(f"{i}. **{name}**")
+        if rank is not None:
+            lines.append(f"   Rank: {rank}")
+        if context:
+            lines.append(f"   {context}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def format_x_media_markdown(result: SearchResponse) -> str:
+    """Render an X account's media posts (``read_x_media``) as markdown."""
+    return format_search_response_markdown(result, "X", "posts")

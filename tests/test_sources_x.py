@@ -311,3 +311,147 @@ def test_read_x_timeline_permanent_404_reports_not_found(monkeypatch: pytest.Mon
     assert isinstance(resp, ErrorResponse)
     assert resp.error == "not_found"
     assert len(stub.urls) == xmod.FX_TRIES  # retried FX_TRIES times, then gave up
+
+
+# ── read_x_post ─────────────────────────────────────────────────────────────
+
+
+def test_read_x_post_returns_single_post(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    stub = _stub_json(monkeypatch, "x_fx_status.json")
+    resp = xmod.read_x_post("https://x.com/bkdgiffug/status/2117770299454177696")
+    assert stub.urls == [f"{FX_API}/status/2117770299454177696"]
+    assert isinstance(resp, SearchResponse)
+    assert resp.query == "https://x.com/bkdgiffug/status/2117770299454177696"
+    assert resp.total_results == 1
+    assert resp.results[0].url == "https://x.com/bkdgiffug/status/2117770299454177696"
+    assert resp.results[0].title == "bkdgiffug"
+    assert (resp.results[0].body or "").startswith("AI 一开新对话就失忆")
+
+
+def test_read_x_post_invalid_url_is_usage(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    resp = xmod.read_x_post("https://example.com/not-a-status")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "usage"
+
+
+def test_read_x_post_not_found_maps_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    _stub_error(monkeypatch, "not_found", "source answered HTTP 404")
+    resp = xmod.read_x_post("https://x.com/ghost/status/0000000000000000001")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "not_found"
+
+
+def test_read_x_post_upstream_error_maps_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    _stub_error(monkeypatch, "upstream_error", "FxTwitter answered code 500 for post")
+    resp = xmod.read_x_post("https://x.com/bkdgiffug/status/2117770299454177696")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "upstream_error"
+
+
+# ── read_x_media ────────────────────────────────────────────────────────────
+
+
+def test_read_x_media_returns_account_media_posts(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub = _stub_json(monkeypatch, "x_fx_media.json")
+    resp = xmod.read_x_media("mitchellh")
+    assert stub.urls == [f"{FX_API}/profile/mitchellh/media?count=30"]
+    assert isinstance(resp, SearchResponse)
+    assert resp.query == "mitchellh"
+    # The "other" post is filtered by owner; only mitchellh's post remains.
+    assert resp.total_results == 1
+    assert resp.results[0].url == "https://x.com/mitchellh/status/2123516770812387809"
+    assert resp.results[0].title == "mitchellh"
+
+
+def test_read_x_media_profile_url_normalizes_handle(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    stub = _stub_json(monkeypatch, "x_fx_media.json")
+    resp = xmod.read_x_media("https://x.com/mitchellh")
+    assert isinstance(resp, SearchResponse)
+    assert stub.urls == [f"{FX_API}/profile/mitchellh/media?count=30"]
+    assert resp.total_results == 1
+
+
+def test_read_x_media_respects_max_items(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_json(monkeypatch, "x_fx_media.json")
+    resp = xmod.read_x_media("mitchellh", max_items=0)
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 0
+
+
+def test_read_x_media_invalid_handle_is_usage(monkeypatch: pytest.MonkeyPatch) -> None:
+    resp = xmod.read_x_media("home")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "usage"
+
+
+def test_read_x_media_not_found_maps_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow_public_urls(monkeypatch)
+    _stub_error(monkeypatch, "not_found", "source answered HTTP 404")
+    resp = xmod.read_x_media("ghost")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "not_found"
+
+
+# ── read_x_trends ───────────────────────────────────────────────────────────
+
+
+def test_read_x_trends_returns_trending_topics(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub = _stub_json(monkeypatch, "x_fx_trends.json")
+    resp = xmod.read_x_trends(count=3)
+    assert stub.urls == [f"{FX_API}/trends?count=3"]
+    assert isinstance(resp, SearchResponse)
+    assert resp.query == "trends?count=3"
+    assert resp.total_results == 3
+    assert resp.results[0].title == "#OpenSource"
+    assert resp.results[0].body == "Trending in United States"
+    assert resp.results[0].engagement == {"rank": 1}
+    assert resp.results[1].title == "AI Agents"
+    assert resp.results[1].engagement == {"rank": 2}
+    assert resp.results[2].title == "#TechTuesday"
+
+
+def test_read_x_trends_default_count(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_json(monkeypatch, "x_fx_trends.json")
+    resp = xmod.read_x_trends()
+    assert isinstance(resp, SearchResponse)
+    assert resp.query == "trends?count=20"
+
+
+def test_read_x_trends_count_clamped(monkeypatch: pytest.MonkeyPatch) -> None:
+    stub = _stub_json(monkeypatch, "x_fx_trends.json")
+    xmod.read_x_trends(count=0)
+    assert stub.urls[-1] == f"{FX_API}/trends?count=1"
+    xmod.read_x_trends(count=999)
+    assert stub.urls[-1] == f"{FX_API}/trends?count=50"
+
+
+def test_read_x_trends_empty_is_valid_empty_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty trends list is a valid empty result, not an error."""
+    _stub_json(monkeypatch, "x_fx_trends_empty.json")
+    resp = xmod.read_x_trends()
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 0
+    assert resp.results == []
+
+
+def test_read_x_trends_code_404_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_json(monkeypatch, "x_fx_thread_missing.json")  # {"code": 404}
+    resp = xmod.read_x_trends()
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "not_found"
+
+
+def test_read_x_trends_no_trends_key_is_upstream_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _NoTrends:
+        def __call__(self, url: str, *, limiter=None, timeout: float = 15.0) -> dict:
+            return {"code": 200, "timeline_type": "trending"}
+
+    monkeypatch.setattr(base, "fetch_json", _NoTrends())
+    resp = xmod.read_x_trends()
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "upstream_error"

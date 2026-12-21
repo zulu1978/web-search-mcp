@@ -1622,6 +1622,145 @@ def read_x_timeline(handle: str, depth: Depth = "default") -> ToolResult:
 
 
 @mcp.tool(
+    name="read_x_post",
+    annotations={
+        "title": "Read X post",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_post(url: str) -> ToolResult:
+    """Read a single X post via FxTwitter (no login).
+
+    Args:
+        url: An x.com status URL.
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted post
+        - structured_content: SearchResponse model dump
+        - meta: URL, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_post")(url=url)
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"url": url})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_post_markdown")(result),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"url": url, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_x_post failed")
+        error_resp = format_error("read_x_post failed", str(e))
+        return _error_tool_result(error_resp, {"url": url})
+
+
+@mcp.tool(
+    name="read_x_media",
+    annotations={
+        "title": "Read X media",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_media(handle: str, depth: Depth = "default") -> ToolResult:
+    """Read an X account's posts with media via FxTwitter (no login).
+
+    Args:
+        handle: An x.com handle (@name, name, or a full profile URL).
+        depth: How many posts to return (quick/default/deep).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted media timeline
+        - structured_content: SearchResponse model dump
+        - meta: Handle, depth, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_media")(
+            handle=handle, max_items=DEPTH_LIMITS["fxtwitter_read"][depth]
+        )
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"handle": handle, "depth": depth})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_media_markdown")(
+                        result
+                    ),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"handle": handle, "depth": depth, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_x_media failed")
+        error_resp = format_error("read_x_media failed", str(e))
+        return _error_tool_result(error_resp, {"handle": handle})
+
+
+@mcp.tool(
+    name="read_x_trends",
+    annotations={
+        "title": "Read X trends",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+def read_x_trends(count: int = 20) -> ToolResult:
+    """Read X trending topics via FxTwitter (no login).
+
+    Args:
+        count: How many trends to return (clamped to 1..50, default 20).
+
+    Returns:
+        ToolResult with:
+        - content: Markdown-formatted trending topics
+        - structured_content: SearchResponse model dump
+        - meta: count, success status
+    """
+    try:
+        result = _lazy_import("web_search_mcp.sources.x", "read_x_trends")(count=count)
+
+        if isinstance(result, ErrorResponse):
+            return _error_tool_result(result, {"count": count})
+
+        return ToolResult(
+            content=[
+                TextContent(
+                    type="text",
+                    text=_lazy_import("web_search_mcp.sources.x", "format_x_trends_markdown")(
+                        result
+                    ),
+                )
+            ],
+            structured_content=result.model_dump() if hasattr(result, "model_dump") else result,
+            meta={"count": count, "success": True},
+        )
+    except Exception as e:
+        _logger.exception("read_x_trends failed")
+        error_resp = format_error("read_x_trends failed", str(e))
+        return _error_tool_result(error_resp, {"count": count})
+
+
+@mcp.tool(
     name="search_appstore",
     annotations={
         "title": "Search App Store",

@@ -133,6 +133,7 @@ def item_to_result(item: dict[str, Any]) -> SearchResult:
         href=url,
         url=url,
         body=item.get("text"),
+        engagement=item.get("engagement"),
     )
 
 

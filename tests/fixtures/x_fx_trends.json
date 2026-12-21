@@ -1,0 +1,25 @@
+{
+  "code": 200,
+  "timeline_type": "trending",
+  "trends": [
+    {
+      "name": "#OpenSource",
+      "rank": 1,
+      "context": "Trending in United States"
+    },
+    {
+      "name": "AI Agents",
+      "rank": 2,
+      "context": "Trending worldwide"
+    },
+    {
+      "name": "#TechTuesday",
+      "rank": 3,
+      "context": null
+    }
+  ],
+  "cursor": {
+    "top": "DAAHCgABHXq5dPgAJxELAAIAAAAT",
+    "bottom": "DAAHCgABHXq5dPf__-wLAAIAAAAT"
+  }
+}

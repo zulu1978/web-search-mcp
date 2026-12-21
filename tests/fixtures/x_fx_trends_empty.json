@@ -1,0 +1,9 @@
+{
+  "code": 200,
+  "timeline_type": "trending",
+  "trends": [],
+  "cursor": {
+    "top": null,
+    "bottom": null
+  }
+}

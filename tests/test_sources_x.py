@@ -326,7 +326,7 @@ def test_read_x_post_returns_single_post(monkeypatch: pytest.MonkeyPatch) -> Non
     assert resp.total_results == 1
     assert resp.results[0].url == "https://x.com/bkdgiffug/status/2117770299454177696"
     assert resp.results[0].title == "bkdgiffug"
-    assert resp.results[0].body.startswith("AI 一开新对话就失忆")
+    assert (resp.results[0].body or "").startswith("AI 一开新对话就失忆")
 
 
 def test_read_x_post_invalid_url_is_usage(monkeypatch: pytest.MonkeyPatch) -> None:

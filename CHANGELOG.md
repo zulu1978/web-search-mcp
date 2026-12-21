@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.12] - 2026-12-21
+
+### Added
+
+- `read_x_post(url)` — one X post via FxTwitter `GET /2/status/{id}` (API v2 single-post endpoint).
+- `read_x_trends(count=20)` — X trending topics via `GET /2/trends?count=N` (count clamped 1..50, default 20).
+- `read_x_media(handle, depth)` — an account's posts with media via `GET /2/profile/{handle}/media`.
+- `item_to_result` now carries `engagement` (additive, matches `items_to_search_response`), so `read_x_trends` surfaces each trend's `rank`; pinned by a unit test.
+- Bundled plugin skills (`skills/research`, `skills/debug`, `skills/review-plan`) now document the three new tools.
+
 ## [0.12.11] - 2026-12-20
 
 ### Changed

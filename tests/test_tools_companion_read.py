@@ -42,21 +42,24 @@ NEW_TOOLS = [
     "read_youtube_comments",
     "read_youtube_channel",
     "read_youtube_channel_videos",
+    "read_x_post",
+    "read_x_media",
+    "read_x_trends",
 ]
 
 
-def test_tool_surface_grows_to_37():
+def test_tool_surface_grows_to_40():
     src = SERVER_SOURCE.read_text()
-    assert src.count("@mcp.tool(") == 37
+    assert src.count("@mcp.tool(") == 40
 
 
 @pytest.mark.asyncio
-async def test_runtime_tool_registry_has_37():
+async def test_runtime_tool_registry_has_40():
     # Inspect the live FastMCP registry (not just the decorator count) so the
     # assertion fails if a tool is removed from registration but kept in source.
     tools = await server.mcp.list_tools()
     registered = {tool.name for tool in tools}
-    assert len(registered) == 37
+    assert len(registered) == 40
     for name in NEW_TOOLS:
         assert name in registered, f"{name} is not registered on the FastMCP server"
 

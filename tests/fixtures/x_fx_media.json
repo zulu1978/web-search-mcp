@@ -1,0 +1,57 @@
+{
+  "code": 200,
+  "results": [
+    {
+      "type": "status",
+      "url": "https://x.com/mitchellh/status/2123516770812387809",
+      "id": "2123516770812387809",
+      "text": "This is super cool, and exposes a recently shipped feature I've been meaning to share.",
+      "author": {
+        "screen_name": "mitchellh",
+        "url": "https://x.com/mitchellh",
+        "id": "12819682",
+        "name": "Mitchell Hashimoto",
+        "type": "profile"
+      },
+      "replies": 44,
+      "reposts": 41,
+      "likes": 1325,
+      "bookmarks": 560,
+      "quotes": 6,
+      "created_at": "Thu Nov 19 20:40:25 +0000 2026",
+      "created_timestamp": 1795120825,
+      "views": 73037,
+      "media": {},
+      "provider": "twitter",
+      "reposted_by": null
+    },
+    {
+      "type": "status",
+      "url": "https://x.com/other/status/1111111111111111111",
+      "id": "1111111111111111111",
+      "text": "A post by someone else (should be filtered out).",
+      "author": {
+        "screen_name": "other",
+        "url": "https://x.com/other",
+        "id": "9999999999",
+        "name": "Other",
+        "type": "profile"
+      },
+      "replies": 0,
+      "reposts": 0,
+      "likes": 0,
+      "bookmarks": 0,
+      "quotes": 0,
+      "created_at": "Thu Nov 19 20:40:25 +0000 2026",
+      "created_timestamp": 1795120825,
+      "views": 5,
+      "media": {},
+      "provider": "twitter",
+      "reposted_by": null
+    }
+  ],
+  "cursor": {
+    "top": "DAAHCgABHXq5dPgAJxELAAIAAAAT",
+    "bottom": "DAAHCgABHXq5dPf__-wLAAIAAAAT"
+  }
+}

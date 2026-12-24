@@ -3,7 +3,7 @@ requires = ["setuptools>=64.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "web_search_mcp"
+name = "omni-search-mcp"
 version = "0.12.12"
 description = "FastMCP-based server that provides comprehensive web search functionality for LLM clients through the Model Context Protocol"
 readme = "README.md"
@@ -23,6 +23,7 @@ dependencies = [
 
 [project.scripts]
 omnisearch = "web_search_mcp.server:main"
+omni-search-mcp = "web_search_mcp.server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

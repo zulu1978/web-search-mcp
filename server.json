@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zulu1978/web-search-mcp",
+  "title": "OmniSearch",
+  "description": "40 free tools for web search and reading Reddit, X, YouTube, TikTok, GitHub, HN, arXiv.",
+  "repository": {
+    "url": "https://github.com/zulu1978/web-search-mcp",
+    "source": "github"
+  },
+  "version": "0.12.13",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "omni-search-mcp",
+      "version": "0.12.13",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

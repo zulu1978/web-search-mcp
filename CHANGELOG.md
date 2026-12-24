@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.13] - 2026-12-24
+
+### Added
+
+- Official MCP Registry prep: `<!-- mcp-name: io.github.zulu1978/web-search-mcp -->` marker as the README's first line (PyPI ownership verification) and `server.json` for `io.github.zulu1978/web-search-mcp` (PyPI package `omni-search-mcp`).
+
 ## [0.12.12] - 2026-12-21
 
 ### Added

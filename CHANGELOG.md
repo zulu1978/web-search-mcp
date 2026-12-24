@@ -108,6 +108,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Observability Middleware Stack**: `ErrorHandlingMiddleware` (with tracebacks), `TimingMiddleware`, `LoggingMiddleware`, `RateLimitingMiddleware` (30 req/s).
 - **Background Tasks Support**: Optional `fastmcp[tasks]` dependency with `TasksExtension` registered. Ready for async tools requiring long-running execution (returns task handles immediately).
 
+### Removed
+
+- **`rerank_results` removed** (tool count 26 → 25). The tool was superseded by `search_web`'s provider/domain scoping; its stale references were purged in v0.12.1. This reconciles the count with v0.11.7 (26 tools) and v0.12.9 ("was 25").
+
 ### Changed
 
 - **FastMCP upgraded**: 2.14.4 → 4.2.9 (breaking migration handled: removed internal `_tool_manager` access, updated to `list_tools()` API).

@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://gitlab.com/sydasif/web-search-mcp.git",
+        "omni-search-mcp",
         "omnisearch"
       ],
       "env": {

@@ -7,6 +7,10 @@
 [![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2-orange)](https://github.com/prefecthq/fastmcp)
 [![HOL Guard Scanner](https://img.shields.io/badge/HOL%20Guard-passing-00a67e)](https://github.com/hashgraph-online/hol-guard)
+[![PyPI version](https://img.shields.io/pypi/v/omni-search-mcp?color=blue)](https://pypi.org/project/omni-search-mcp/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/omni-search-mcp)](https://pypi.org/project/omni-search-mcp/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![GitLab CI](https://gitlab.com/sydasif/web-search-mcp/badges/main/pipeline.svg)](https://gitlab.com/sydasif/web-search-mcp/-/pipelines)
 
 A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
 

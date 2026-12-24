@@ -1467,7 +1467,7 @@ wheels = [
 
 [[package]]
 name = "omni-search-mcp"
-version = "0.12.13"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "arxiv" },

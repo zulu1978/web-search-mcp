@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Installation docs now install the package from PyPI (`omni-search-mcp`) instead of the Git repository URL (Options A/B, OpenCode); added the Official MCP Registry install (`mcp add io.github.zulu1978/web-search-mcp`).
+- Option D fixes: GitHub marketplace path uses `zulu1978/web-search-mcp`; OMP install uses the full GitLab repository URL; noted the GitHub mirror is a read-only replica.
+
 ## [0.12.13] - 2026-12-24
 
 ### Added

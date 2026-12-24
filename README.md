@@ -7,6 +7,10 @@
 [![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2-orange)](https://github.com/prefecthq/fastmcp)
 [![HOL Guard Scanner](https://img.shields.io/badge/HOL%20Guard-passing-00a67e)](https://github.com/hashgraph-online/hol-guard)
+[![PyPI version](https://img.shields.io/pypi/v/omni-search-mcp?color=blue)](https://pypi.org/project/omni-search-mcp/)
+[![PyPI downloads](https://img.shields.io/pypi/dm/omni-search-mcp)](https://pypi.org/project/omni-search-mcp/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![GitLab CI](https://gitlab.com/sydasif/web-search-mcp/badges/main/pipeline.svg)](https://gitlab.com/sydasif/web-search-mcp/-/pipelines)
 
 A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
 
@@ -116,7 +120,13 @@ Free, no-login access to Reddit, TikTok, and YouTube via the [Monid](https://mon
 
 ## ⚙️ Installation
 
-You have four options depending on your use case:
+You have five options depending on your use case:
+
+**Install from the Official MCP Registry (recommended):**
+
+```bash
+mcp add io.github.zulu1978/web-search-mcp
+```
 
 ### Option A: Quick Run (via `uvx`)
 
@@ -129,7 +139,7 @@ Fastest way to try it out without cloning the repo. Add to your MCP client confi
       "command": "uvx",
       "args": [
         "--from",
-        "git+https://gitlab.com/sydasif/web-search-mcp.git",
+        "omni-search-mcp",
         "omnisearch"
       ]
     }
@@ -142,7 +152,7 @@ Fastest way to try it out without cloning the repo. Add to your MCP client confi
 Fastest startup times with a globally installed tool:
 
 ```bash
-uv tool install git+https://gitlab.com/sydasif/web-search-mcp.git
+uv tool install omni-search-mcp
 ```
 
 Then configure your MCP client:
@@ -183,9 +193,11 @@ Install as a plugin for quick access from any project:
 **From GitHub Marketplace:**
 
 ```bash
-claude plugin marketplace add sydasif/web-search-mcp
+claude plugin marketplace add zulu1978/web-search-mcp
 claude plugin install --scope user web-search@sydasif-web-search-mcp
 ```
+
+> ℹ️ The GitHub mirror is a **read-only replica** — it may lag GitLab releases; install plugins from GitLab for the latest version.
 
 **From GitLab (self-hosted or GitLab.com):**
 
@@ -196,12 +208,7 @@ claude plugin install --scope user web-search@sydasif-web-search-mcp -y
 
 #### OMP Plugin Install
 
-```bash
-omp plugin marketplace add sydasif/web-search-mcp
-omp plugin install --scope user web-search@sydasif-web-search-mcp
-```
-
-**From GitLab:**
+OMP pulls marketplaces from its configured sources (GitLab here), so use the full repository URL:
 
 ```bash
 omp plugin marketplace add https://gitlab.com/sydasif/web-search-mcp.git --scope user
@@ -214,10 +221,10 @@ Add as an MCP server in OpenCode:
 
 ```bash
 # Global (recommended)
-opencode mcp add OmniSearch --global -- uvx --from git+https://gitlab.com/sydasif/web-search-mcp.git omnisearch
+opencode mcp add OmniSearch --global -- uvx --from omni-search-mcp omnisearch
 
 # Or project-local
-opencode mcp add OmniSearch -- uvx --from git+https://gitlab.com/sydasif/web-search-mcp.git omnisearch
+opencode mcp add OmniSearch -- uvx --from omni-search-mcp omnisearch
 ```
 
 List configured servers:

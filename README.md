@@ -1,5 +1,7 @@
 # OmniSearch
 
+> **ℹ️ Repository status:** This GitHub repository is a **read-only replica**. The project is **maintained on GitLab** — [gitlab.com/sydasif/web-search-mcp](https://gitlab.com/sydasif/web-search-mcp). Please file issues, submit merge requests, and track releases on GitLab; this mirror exists for discoverability only.
+
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Code Style: Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4.2-orange)](https://github.com/prefecthq/fastmcp)

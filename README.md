@@ -430,6 +430,12 @@ uv run pytest --cov=web_search_mcp
 
 ---
 
+## 🔒 Security
+
+Security posture, trust boundaries, and accepted risks: [docs/SECURITY.md](docs/SECURITY.md).
+
+---
+
 ## 🤝 Contributing
 
 1. Fork the repository.

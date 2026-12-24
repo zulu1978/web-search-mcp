@@ -1,3 +1,4 @@
+<!-- mcp-name: io.github.zulu1978/web-search-mcp -->
 # OmniSearch
 
 > **ℹ️ Repository status:** This GitHub repository is a **read-only replica**. The project is **maintained on GitLab** — [gitlab.com/sydasif/web-search-mcp](https://gitlab.com/sydasif/web-search-mcp). Please file issues, submit merge requests, and track releases on GitLab; this mirror exists for discoverability only.

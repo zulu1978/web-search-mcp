@@ -52,16 +52,19 @@ SOFTWARE.
 
 ---
 
-## Monid Free Reddit API (external per-call service)
+## Monid Free Social APIs (external per-call service)
 
-`web_search_mcp/sources/monid_reddit.py` is **not** adapted code — it is this
-project's own thin client for Monid's free Reddit endpoints
-(`https://api.monid.ai/v1/run`, provider `sft`). It is a remote HTTP API, not a
-library, so no source license applies; use of the service is governed by
+`web_search_mcp/sources/monid_reddit.py`, `monid_tiktok.py`, and
+`monid_youtube.py` are **not** adapted code — they are this project's own thin
+clients for Monid's free social endpoints (`https://api.monid.ai/v1/run`,
+provider `sft`), sharing one transport and one rate limiter in
+`web_search_mcp/sources/monid_base.py`. They are remote HTTP APIs, not
+libraries, so no source license applies; use of the service is governed by
 Monid's own terms of service (https://monid.ai) and its per-call pricing. The
 integration respects Monid's free tier: every list call is bounded by `limit`,
-calls are rate-limited locally to 50/minute, and the tool returns an honest
-`rate_limited`/`auth_failed`/`upstream_error` rather than fabricating data.
-The API key is read from the `MONID_API_KEY` environment variable and is never
-logged or committed.
+calls share one local rate limiter (the API free tier is 50 calls/hour, 200/day
+across the sft social tools), and the tools return an honest
+`rate_limited`/`auth_failed`/`not_found`/`upstream_error` rather than
+fabricating data. The API key is read from the `MONID_API_KEY` environment
+variable and is never logged or committed.
 

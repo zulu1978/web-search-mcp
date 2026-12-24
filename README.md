@@ -13,7 +13,7 @@ A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2
 
 ## 🚀 Features
 
-The server provides 23 tools categorized by their primary use case:
+The server provides 40 tools categorized by their primary use case:
 
 ### 🌐 General Web Search & Retrieval
 
@@ -38,19 +38,44 @@ The server provides 23 tools categorized by their primary use case:
 
 ### 🔎 Deep-Read Tools (search → read)
 
-Companion read tools that go deeper than a search: search finds candidates, then a read tool fetches the full thread / post / profile / listing. Adapted from [research-sources](https://github.com/SamuelZ12/research-sources) (MIT) — see `THIRD_PARTY_LICENSES.md`. All read-only, no API keys needed.
+Companion read tools that go deeper than a search: search finds candidates, then a read tool fetches the full thread / post / profile / listing. Adapted from [research-sources](https://github.com/SamuelZ12/research-sources) (MIT) — see `THIRD_PARTY_LICENSES.md`. All read-only; most need no API key (FxTwitter, LinkedIn, HN, App Store are keyless), but `read_reddit` and the Monid tools below require `MONID_API_KEY`.
 
 | Tool                    | Description                                                                                              | Best For                                     |
 | ----------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | `read_hackernews_thread`| A story (or poll/comment) and the comments below it via the Algolia HN API (no key). Depth caps comments. | Reading the full discussion on a known item  |
-| `read_reddit`           | A Reddit thread (post + comments) from the public Arctic Shift archive — no request goes to reddit.com.  | Reading a thread without scraping reddit.com |
+| `read_reddit`           | A Reddit thread (post + comments) via the Monid free API — no request goes to reddit.com.              | Reading a thread without scraping reddit.com |
 | `read_linkedin_post`    | A public LinkedIn post: author, text, comments. One request, no cookies.                                 | Reading a specific public post               |
 | `read_linkedin_profile` | A public LinkedIn profile: name, company, location, followers. One request, no cookies.                  | Company/person research                      |
 | `read_x_thread`         | An X self-thread via FxTwitter (no login).                                                                | Reading a thread's posts                     |
 | `read_x_replies`        | The replies to an X post via FxTwitter (no login).                                                        | Reading the replies to a post                |
 | `read_x_timeline`       | An account's recent posts via FxTwitter (no login).                                                       | Reading an account's recent activity         |
+| `read_x_post`           | A single X post via FxTwitter `GET /2/status/{id}` (no login).                                            | Reading one specific post                    |
+| `read_x_media`          | An account's posts with media via FxTwitter (no login).                                                   | Reading an account's media posts             |
+| `read_x_trends`         | X trending topics via FxTwitter (no login).                                                               | Current trends and topics                    |
 | `search_appstore`       | Search the Apple App Store (iTunes search API).                                                           | Finding apps by name                         |
 | `read_appstore`         | An App Store listing + customer reviews (public feeds).                                                   | App details and reviews                      |
+
+### 🆓 Free Social & Video APIs (Monid)
+
+Free, no-login access to Reddit, TikTok, and YouTube via the [Monid](https://monid.ai) free tier (`$0.00`, provider `sft`). Every list call is bounded by `limit`; the key is read from `MONID_API_KEY` (free at [app.monid.ai](https://app.monid.ai), no card). Monid is a third-party relay — treat as backup-only for low-sensitivity work.
+
+| Tool                       | Description                                                                                | Best For                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `search_reddit`            | Search Reddit posts across every subreddit via the Monid free API.                         | Finding Reddit discussion by keyword       |
+| `read_subreddit_posts`     | A subreddit's hot/new/top posts via the Monid free API.                                    | Reading what a subreddit is discussing     |
+| `read_reddit_user`         | A Reddit user's public profile and posts via the Monid free API.                           | Researching a Reddit user                  |
+| `search_tiktok`            | Search TikTok videos via the Monid free API (`postedWithin`, `sortBy`).                    | Finding TikTok videos by keyword           |
+| `read_tiktok_profile`      | A TikTok account's profile via the Monid free API.                                         | Reading a creator's profile                |
+| `read_tiktok_videos`       | A TikTok account's videos via the Monid free API.                                          | Reading a creator's videos                 |
+| `read_tiktok_video`        | One TikTok video's details via the Monid free API.                                         | Reading a specific video                   |
+| `read_tiktok_comments`     | A TikTok video's comments via the Monid free API.                                          | Creator and audience reaction              |
+| `read_tiktok_transcript`   | A TikTok video's transcript (captions) via the Monid free API.                             | Exact wording (rarely archived)            |
+| `search_youtube`           | Search YouTube videos via the Monid free API.                                              | Finding videos by keyword                  |
+| `read_youtube_video`       | One YouTube video's details via the Monid free API.                                        | Reading a specific video                   |
+| `read_youtube_transcript`  | A YouTube video's transcript via the Monid free API (optional `language`).                 | Exact wording for a quote                  |
+| `read_youtube_comments`    | A YouTube video's comments via the Monid free API.                                         | Viewer discussion                          |
+| `read_youtube_channel`     | A YouTube channel's profile via the Monid free API.                                        | Reading a channel                          |
+| `read_youtube_channel_videos` | A YouTube channel's videos via the Monid free API.                                      | Reading a channel's uploads                |
 
 ### 🎓 Academic & Reference
 
@@ -213,6 +238,7 @@ Most tools work **out of the box with zero configuration**. The following enviro
 | `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
 | `CT0`                         | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
 | `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                            | Sign up at [xquik.ai](https://xquik.ai)                     |
+| `MONID_API_KEY`               | Reddit, TikTok & YouTube via Monid free API (`search_reddit`, `read_subreddit_posts`, `read_reddit_user`, `read_reddit`, `search_tiktok`, `read_tiktok_*`, `search_youtube`, `read_youtube_*`) | Sign up free at [app.monid.ai](https://app.monid.ai) (no card) |
 | `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback — _planned_              | Your SearXNG instance URL                                   |
 | `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_  | Paths to your `.md`/`.txt`/`.pdf` directories               |
 | `SEARCH_MCP_DEFAULT_SOURCES`  | Fixed default source set (comma-separated, e.g. `x,github,hackernews`) — _planned_ | Source names from available sources                         |

@@ -1,6 +1,8 @@
 # Plan — Companion Read Tools (Deep Research) for web-search-mcp
 
-**Status:** Draft for review | **Target repo:** `~/Projects/web-search-mcp` (branch `main`) | **Date:** 2026-12-12
+**Status:** Superseded | **Target repo:** `~/Projects/web-search-mcp` (branch `main`) | **Date:** 2026-12-12
+
+> **Superseded (as of v0.12.12):** This plan covered the original 9 companion read tools. Since then Reddit search (`search_reddit`, `read_subreddit_posts`, `read_reddit_user`, v0.11.7), TikTok and YouTube (Monid free API, v0.12.9), and `read_x_post`/`read_x_media`/`read_x_trends` (v0.12.12) were all added — so the "deliberately out of scope: Reddit search, TikTok, YouTube" line below no longer holds. `read_reddit` now uses the Monid free API, not the Arctic Shift archive. See README.md and CHANGELOG.md for the current surface.
 
 ## Goal
 

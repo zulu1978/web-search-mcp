@@ -16,6 +16,10 @@ A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2
 
 **New in 0.12.0**: Structured `ToolResult` output (markdown + JSON + metadata), response caching middleware (5-min TTL), error/timing/logging/rate-limiting middleware stack, and optional background tasks via `fastmcp[tasks]`.
 
+**Demo (31s):** [Watch it on YouTube](https://youtube.com/shorts/ssV_Lr6VhMI)
+
+> **Why OmniSearch?** Most AI assistants can only search one source — or none. OmniSearch gives any MCP client **40 tools** to search and read across the web, Hacker News, GitHub, arXiv, Wikipedia, Reddit, X, YouTube, TikTok, LinkedIn and more, with **no API key required for most sources**. It's for developers and agents who want real, current answers instead of one search engine's slice.
+
 ---
 
 ## 🚀 Features

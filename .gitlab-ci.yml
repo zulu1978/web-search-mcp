@@ -1,5 +1,7 @@
 stages:
   - check
+  - build
+  - deploy
 
 check:
   stage: check
@@ -12,3 +14,36 @@ check:
   only:
     - merge_requests
     - main
+
+build:
+  stage: build
+  image: python:3.11-slim
+  before_script:
+    - pip install uv
+  script:
+    - uv build --out-dir=dist
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+  only:
+    - tags
+
+release:
+  stage: deploy
+  image: python:3.11-slim
+  before_script:
+    - pip install uv
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
+  environment:
+    name: release
+  dependencies:
+    - build
+  script:
+    - 'resp="$(curl -s -X POST "https://pypi.org/_/oidc/mint-token" -H "Content-Type: application/json" -d "{\"token\":\"${PYPI_ID_TOKEN}\"}")"'
+    - 'publish_token="$(echo "$resp" | python3 -c "import sys,json; print(json.load(sys.stdin)[\"token\"])")"'
+    - 'uv publish --token "$publish_token"'
+  only:
+    - tags

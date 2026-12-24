@@ -33,6 +33,7 @@ release:
   stage: deploy
   image: python:3.11-slim
   before_script:
+    - apt-get update && apt-get install -y curl
     - pip install uv
   id_tokens:
     PYPI_ID_TOKEN:

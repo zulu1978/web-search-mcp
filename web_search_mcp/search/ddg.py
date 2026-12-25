@@ -23,6 +23,7 @@ from .._models import (
 )
 from .._models.responses import items_to_search_response
 from .._utils import RateLimiter, format_error
+from .._utils.circuit_breaker import CircuitBreaker, CircuitOpenError, get_breaker
 from .exa import exa_fetch
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,33 @@ fetch_rate_limiter = RateLimiter(requests_per_minute=settings.rate_limit_fetch)
 
 
 _MAX_REDIRECTS = 5
+
+# DDG is the primary search upstream; when it trips, search_web's "auto" mode
+# falls back to Exa immediately instead of waiting on another DDG timeout.
+_ddg_breaker = get_breaker("duckduckgo", failure_threshold=5, cooldown_seconds=60.0)
+
+# fetch_page reads arbitrary hosts, so it gets one breaker PER HOST: a dead
+# site must not block fetches from every other site.
+_FETCH_FAILURE_THRESHOLD = 5
+
+
+def _host_breaker(url: str) -> CircuitBreaker:
+    """The circuit breaker for the host of *url*."""
+    host = (httpx.URL(url).host or "").lower() or "unknown"
+    return get_breaker(
+        f"fetch:{host}", failure_threshold=_FETCH_FAILURE_THRESHOLD, cooldown_seconds=60.0
+    )
+
+
+def _is_upstream_outage(exc: Exception) -> bool:
+    """True when *exc* says the host is unhealthy: a network error or an HTTP 5xx.
+
+    A 4xx is the site's answer to this URL, not an outage, so it never trips the
+    host breaker.
+    """
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500
+    return isinstance(exc, httpx.RequestError)
 
 
 def _get_with_redirects(url: str, timeout: int) -> httpx.Response:
@@ -60,21 +88,37 @@ def _request_with_fallback(url: str, timeout: int = 30, max_chars: int = 15000) 
     """Fetch a URL. Tries httpx once, falls back to Exa server-side render.
 
     Returns (content, used_exa_fallback). When used_exa_fallback is True, content is markdown.
+
+    A host breaker makes a repeatedly failing host fail fast: once it is open,
+    the httpx attempt is skipped and the Exa fallback runs instead.
     """
+    breaker = _host_breaker(url)
     try:
+        breaker.acquire()
         response = _get_with_redirects(url, timeout=timeout)
         response.raise_for_status()
-        return response.text, False
+    except CircuitOpenError as exc:
+        logger.warning("Skipping httpx for %s (%s); using Exa fallback", url, exc)
+        return _exa_fallback(url, max_chars, exc)
     except (httpx.HTTPStatusError, httpx.RequestError) as e:
+        if _is_upstream_outage(e):
+            breaker.record_failure()
         logger.warning("httpx failed for %s (%s); using Exa fallback", url, e)
-        try:
-            content = exa_fetch([url], max_chars=max_chars)
-        except Exception as exa_err:
-            logger.warning("Exa fallback also failed for %s: %s", url, exa_err)
-            raise
-        if content:
-            return content, True
+        return _exa_fallback(url, max_chars, e)
+    breaker.record_success()
+    return response.text, False
+
+
+def _exa_fallback(url: str, max_chars: int, pending: BaseException) -> tuple[str, bool]:
+    """Render *url* with Exa; raise *pending* when Exa has nothing to give."""
+    try:
+        content = exa_fetch([url], max_chars=max_chars)
+    except Exception as exa_err:
+        logger.warning("Exa fallback also failed for %s: %s", url, exa_err)
         raise
+    if content:
+        return content, True
+    raise pending
 
 
 def format_search_results_markdown(results: SearchResponse | ErrorResponse) -> str:
@@ -107,6 +151,12 @@ def ddg_search(request: SearchRequest) -> SearchResponse | ErrorResponse:
     if not request.query:
         return format_error("Query cannot be empty")
 
+    try:
+        _ddg_breaker.acquire()
+    except CircuitOpenError as exc:
+        logger.warning("DuckDuckGo skipped for %r: %s", request.query, exc)
+        return format_error(f"DuckDuckGo is failing fast ({exc}); try provider='exa'")
+
     search_rate_limiter.acquire()
 
     kwargs = request.model_dump(
@@ -126,7 +176,7 @@ def ddg_search(request: SearchRequest) -> SearchResponse | ErrorResponse:
             raw_results = list(search_func(request.query, **kwargs))
 
             url_key = "href" if request.search_type == "text" else "url"
-            return items_to_search_response(
+            response = items_to_search_response(
                 raw_results,
                 request.query,
                 request.search_type,
@@ -134,8 +184,12 @@ def ddg_search(request: SearchRequest) -> SearchResponse | ErrorResponse:
                 url_key=url_key,
                 body_builder=lambda r: r.get("body"),
             )
+        # An empty result page is a healthy answer, so it counts as a success.
+        _ddg_breaker.record_success()
+        return response
     except Exception as e:
         logger.exception("DuckDuckGo search failed for query %r", request.query)
+        _ddg_breaker.record_failure()
         return format_error(str(e))
 
 

@@ -25,6 +25,7 @@ from typing import Any
 import httpx
 
 from .._http.client import get_json_client
+from .._utils.circuit_breaker import CircuitOpenError, get_breaker
 from .._utils.rate_limiter import RateLimiter
 from . import base
 
@@ -35,6 +36,12 @@ KEY_ENV = "MONID_API_KEY"
 # ONE limiter for the whole Monid provider: the free-tier ceiling is shared
 # across every sft tool, so the modules must not each hold their own.
 monid_limiter = RateLimiter(requests_per_minute=50)  # free-tier ceiling (50/hour, 200/day)
+
+# Monid is ONE upstream for every sft tool, so it gets ONE breaker.
+_monid_breaker = get_breaker("monid", failure_threshold=5, cooldown_seconds=60.0)
+# Only these say the gateway is sick. A 404 (documented no-match), a 429, an
+# auth failure and a config error are answers, not outages: they never trip it.
+_BREAKER_FAILURE_CODES = frozenset({"upstream_error", "network_error", "timeout"})
 
 
 # ─────────────────────────────────────────────────────────────
@@ -128,6 +135,22 @@ def post_run(endpoint: str, input_: dict[str, Any]) -> Any:
     key = os.environ.get(KEY_ENV, "").strip()
     if not key:
         raise base.SourceError("config", f"{KEY_ENV} is not set (free key at app.monid.ai)")
+    try:
+        _monid_breaker.acquire()
+    except CircuitOpenError as exc:
+        raise base.SourceError("upstream_error", f"Monid is failing fast ({exc})") from None
+    try:
+        output = _post_run(endpoint, input_, key)
+    except base.SourceError as exc:
+        if exc.code in _BREAKER_FAILURE_CODES:
+            _monid_breaker.record_failure()
+        raise
+    _monid_breaker.record_success()
+    return output
+
+
+def _post_run(endpoint: str, input_: dict[str, Any], key: str) -> Any:
+    """The unmetered Monid call: POST ``/v1/run`` and classify the answer."""
     monid_limiter.acquire()
     client = get_json_client(timeout=30.0)
     try:

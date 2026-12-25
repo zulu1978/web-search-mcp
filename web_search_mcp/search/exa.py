@@ -17,11 +17,17 @@ from .._config import settings
 from .._models import ErrorResponse, SearchResponse, SearchResult, build_search_response
 from .._models.types import SearchType
 from .._utils import RateLimiter, format_error
+from .._utils.circuit_breaker import CircuitOpenError, get_breaker
 
 logger = logging.getLogger(__name__)
 
 # Rate limit: 10 requests/minute (conservative for free tier 20K/month)
 _exa_rate_limiter = RateLimiter(requests_per_minute=10)
+
+# One breaker for the Exa API: search and fetch_contents share the key and the
+# same outage. A missing/unusable key is a config problem, not an outage, so
+# only SDK exceptions count as failures.
+_exa_breaker = get_breaker("exa", failure_threshold=5, cooldown_seconds=60.0)
 
 # Lazy SDK client
 _exa_client: Exa | None = None
@@ -117,6 +123,12 @@ def exa_search(
     except RuntimeError as e:
         return format_error(str(e))
 
+    try:
+        _exa_breaker.acquire()
+    except CircuitOpenError as exc:
+        logger.warning("Exa search skipped for %r: %s", query, exc)
+        return format_error(f"Exa is failing fast ({exc})")
+
     _exa_rate_limiter.acquire()
 
     # Build kwargs from the unified params
@@ -146,7 +158,9 @@ def exa_search(
         response = client.search(**kwargs)
     except Exception as e:
         logger.exception("Exa SDK search failed for query %r", query)
+        _exa_breaker.record_failure()
         return format_error(f"Exa search failed: {e}")
+    _exa_breaker.record_success()
 
     # Convert SDK response to SearchResponse
     results_list: list[SearchResult] = []
@@ -182,12 +196,20 @@ def exa_fetch(urls: list[str], max_chars: int = 15000) -> str | None:
         logger.warning("Exa SDK not available; cannot fetch")
         return None
 
+    try:
+        _exa_breaker.acquire()
+    except CircuitOpenError as exc:
+        logger.warning("Exa fetch skipped for %s: %s", urls, exc)
+        return None
+
     _exa_rate_limiter.acquire()
     try:
         response = client.get_contents(urls)
     except Exception as e:
         logger.warning("Exa SDK get_contents failed for %s: %s", urls, e)
+        _exa_breaker.record_failure()
         return None
+    _exa_breaker.record_success()
 
     parts: list[str] = []
     for r in getattr(response, "results", []) or []:

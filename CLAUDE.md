@@ -20,6 +20,7 @@ FastMCP server exposing web search / social / reference tools. Registry (`server
 - FastMCP 4.2 requires `structured_content` to be a dict or `None` — route non-dicts through `_structured_dict(...)` in `server.py`.
 - FxTwitter is flaky; `read_x_*` retries `not_found`/`upstream_error` up to 3 times (`FX_TRIES`), fails fast on rate-limit/block. A single live failure is not a bug — probe with curl across a few minutes.
 - Monid `/v1/run` 404 = documented no-match → `not_found`, not `upstream_error`; `/v1/inspect` is the schema ground truth.
+- Upstream resilience: `_utils/circuit_breaker.py` is a per-source circuit breaker (threshold: FxTwitter 3, Monid 5; 60s cooldown; half-open probe; bounded registry 512; injectable clock). Retries cover transient blips; a tripped breaker fails fast with a `CircuitOpenError` (retry_after) instead of retrying a known-sick upstream. 4xx/404/429/auth/config errors never trip it — only sustained 5xx/network failures do.
 
 ## Done / off limits (cloud sessions)
 

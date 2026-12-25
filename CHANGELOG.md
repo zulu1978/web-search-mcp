@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Circuit breaker for flaky upstreams (`web_search_mcp/_utils/circuit_breaker.py`): a per-source breaker (FxTwitter threshold 3, Monid threshold 5, 60s cooldown, half-open probe, bounded registry 512, injectable clock) that fails fast instead of retrying a known-sick upstream. Retries still cover transient blips; 4xx/404/429/auth/config errors never trip it. Wired into `search/ddg.py`, `search/exa.py`, `sources/monid_base.py`, `sources/x.py`.
 - 22 unit tests for the breaker (`tests/test_circuit_breaker.py`) plus an autouse reset in `tests/conftest.py`.
 
+## [1.0.1] - 2026-12-24
+
+### Added
+
+- `SECURITY.md` and a README reference to it (security policy).
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

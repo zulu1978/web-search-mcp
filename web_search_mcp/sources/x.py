@@ -22,6 +22,7 @@ from urllib.parse import quote, urlencode
 
 from .._http.client import validate_url
 from .._models.responses import ErrorResponse, SearchResponse
+from .._utils.circuit_breaker import CircuitOpenError, get_breaker
 from .._utils.formatting import format_search_response_markdown
 from .._utils.rate_limiter import RateLimiter
 from . import base
@@ -64,25 +65,48 @@ _limiter = RateLimiter(requests_per_minute=30)
 
 FX_TRIES = 3  # FxTwitter intermittently 404s valid posts (mirrors rsrc FX_TRIES)
 
+# FxTwitter trips the breaker after 3 failing reads and fails fast for 60s.
+_fxtwitter_breaker = get_breaker("fxtwitter", failure_threshold=3, cooldown_seconds=60.0)
+
+_RETRY_CODES = frozenset({"not_found", "upstream_error"})  # transient: worth a retry
+_HEALTH_CODES = frozenset({"network_error", "timeout"})  # sick upstream: count them
+
 
 def _fx_json(url: str) -> Any:
-    """FxTwitter GET with up to FX_TRIES attempts.
+    """FxTwitter GET with up to FX_TRIES attempts, guarded by a circuit breaker.
 
     FxTwitter intermittently answers HTTP 404 for a valid post (documented in
     research-sources: ``FX_TRIES = 3``). Retry ``not_found``/``upstream_error``
     (transient) but fail fast on rate_limited/blocked/usage. Mirrors rsrc's rule:
     \"404 is retried like a 5xx ... a lasting 404 is an outage, not an empty result.\"
+
+    When the breaker is open the call does not reach FxTwitter at all: it raises
+    ``upstream_error`` at once, and the next call after the cooldown probes again.
     """
+    try:
+        _fxtwitter_breaker.acquire()
+    except CircuitOpenError as exc:
+        raise base.SourceError("upstream_error", f"FxTwitter is failing fast ({exc})") from None
+
     last: base.SourceError | None = None
     for attempt in range(FX_TRIES):
         try:
-            return base.fetch_json(url, limiter=_limiter)
+            data = base.fetch_json(url, limiter=_limiter)
         except base.SourceError as exc:
+            if exc.code not in _RETRY_CODES:
+                # rate_limited / blocked / usage: not an upstream-health signal.
+                if exc.code in _HEALTH_CODES:
+                    _fxtwitter_breaker.record_failure()
+                raise  # fail fast
             last = exc
-            if exc.code not in ("not_found", "upstream_error"):
-                raise  # rate_limited / blocked / usage fail fast
             if attempt < FX_TRIES - 1:
                 time.sleep(0.25)
+            continue
+        _fxtwitter_breaker.record_success()
+        return data
+
+    # The whole retry sequence failed: one logical failure for the breaker.
+    _fxtwitter_breaker.record_failure()
     assert last is not None
     raise last
 

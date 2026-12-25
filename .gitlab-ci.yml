@@ -57,7 +57,7 @@ github-mirror:
   before_script:
     - apk add --no-cache git openssh-client
     - mkdir -p ~/.ssh
-    - echo "$GITHUB_DEPLOY_KEY" > ~/.ssh/id_ed25519
+    - echo "$GITHUB_DEPLOY_KEY" | base64 -d > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
   script:
     - |
@@ -66,7 +66,9 @@ github-mirror:
       # masked/protected GitLab CI variable GITHUB_DEPLOY_KEY (the private key).
       # Setup once: ssh-keygen -t ed25519 -N '' -f github_deploy_key  ->  add the .pub
       # to the GitHub repo (Settings > Deploy keys, "Allow write access")  ->  add the
-      # private key as GitLab CI variable GITHUB_DEPLOY_KEY (masked + protected).
+      # private key base64-encoded (`base64 -w0 github_deploy_key`) as GitLab CI variable
+      # GITHUB_DEPLOY_KEY (masked + protected; GitLab masks single-line values only, so
+      # the multi-line SSH key must be stored base64-encoded and decoded here).
       if [ -n "$CI_COMMIT_TAG" ]; then
         git push git@github.com:zulu1978/web-search-mcp.git "$CI_COMMIT_TAG"
       else

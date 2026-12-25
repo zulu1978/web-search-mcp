@@ -409,6 +409,7 @@ search_polymarket(query="AI breakthrough", depth="deep")  # expanded query searc
 | **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
 | **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |
 | **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                                 |
+| **Tool fails fast: "circuit open / try again in Ns"** | Upstream tripped the circuit breaker | Wait the cooldown (~60s) and retry; the breaker re-probes automatically |
 
 ---
 

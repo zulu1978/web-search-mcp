@@ -11,6 +11,7 @@
 [![PyPI downloads](https://img.shields.io/pypi/dm/omni-search-mcp)](https://pypi.org/project/omni-search-mcp/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![GitLab CI](https://gitlab.com/sydasif/web-search-mcp/badges/main/pipeline.svg)](https://gitlab.com/sydasif/web-search-mcp/-/pipelines)
+[![OmniSearch MCP server](https://mcprush.com/badge/zulu1978-omnisearch-mcp/card.svg)](https://mcprush.com/to/zulu1978-omnisearch-mcp?ref=badge)
 
 A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
 

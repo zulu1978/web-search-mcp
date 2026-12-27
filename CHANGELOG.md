@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `.mcp.json` now forwards `MONID_API_KEY` to the server, so the Monid-backed tools (Reddit, TikTok, YouTube) receive the free API key from the client environment instead of failing with "MONID_API_KEY is not set".
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

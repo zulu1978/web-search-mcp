@@ -2,6 +2,7 @@ stages:
   - check
   - build
   - deploy
+  - review
 
 check:
   stage: check
@@ -62,13 +63,6 @@ github-mirror:
   script:
     - |
       # Mirror this pipeline's ref to the GitHub mirror (zulu1978/web-search-mcp).
-      # Auth: an SSH deploy key with WRITE access on the GitHub repo, supplied as the
-      # masked/protected GitLab CI variable GITHUB_DEPLOY_KEY (the private key).
-      # Setup once: ssh-keygen -t ed25519 -N '' -f github_deploy_key  ->  add the .pub
-      # to the GitHub repo (Settings > Deploy keys, "Allow write access")  ->  add the
-      # private key base64-encoded (`base64 -w0 github_deploy_key`) as GitLab CI variable
-      # GITHUB_DEPLOY_KEY (masked + protected; GitLab masks single-line values only, so
-      # the multi-line SSH key must be stored base64-encoded and decoded here).
       if [ -n "$CI_COMMIT_TAG" ]; then
         git push git@github.com:zulu1978/web-search-mcp.git "$CI_COMMIT_TAG"
       else
@@ -77,3 +71,25 @@ github-mirror:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_TAG
+
+# AI MR review on the local runner (Sonnet 5 via the laptop's LiteLLM proxy).
+# The runner is a Docker-executor group/project runner with network_mode=host,
+# so this job container can reach the proxy on 127.0.0.1:4000.
+# - Runs only on MR pipelines from THIS project (fork MRs are excluded, which
+#   keeps the masked tokens away from untrusted fork code).
+# - When the laptop (and its runner) is off, the job simply stays PENDING until
+#   the runner returns - by design.
+# - allow_failure: the review is advisory; a tool/model hiccup won't block merges.
+ai_review:
+  stage: review
+  image: node:24
+  tags: [llm-local]
+  allow_failure: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID'
+  variables:
+    OPENAI_BASE_URL: http://localhost:4000/v1
+    OPENAI_API_KEY: $LOCAL_MODEL_KEY
+    AI_MODEL: claude-sonnet-5-5
+  script:
+    - npx -y @krotovm/gitlab-ai-review --inline-comments

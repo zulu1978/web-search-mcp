@@ -252,7 +252,7 @@ Most tools work **out of the box with zero configuration**. The following enviro
 | `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                           | Generate a [GitHub PAT](https://github.com/settings/tokens) |
 | `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
 | `CT0`                         | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
-| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                            | Sign up at [xquik.ai](https://xquik.ai)                     |
+| `XQUIK_API_KEY`               | X/Twitter search via Xquik API (alternative to cookies)                            | Sign up at [xquik.com](https://xquik.com)                   |
 | `MONID_API_KEY`               | Reddit, TikTok & YouTube via Monid free API (`search_reddit`, `read_subreddit_posts`, `read_reddit_user`, `read_reddit`, `search_tiktok`, `read_tiktok_*`, `search_youtube`, `read_youtube_*`) | Sign up free at [app.monid.ai](https://app.monid.ai) (no card) |
 | `SEARCH_MCP_SEARXNG_URL`      | Optional SearXNG instance for keyless web search fallback — _planned_              | Your SearXNG instance URL                                   |
 | `SEARCH_MCP_CORPUS_DIRS`      | Local document directories for private search (colon-separated paths) — _planned_  | Paths to your `.md`/`.txt`/`.pdf` directories               |
@@ -297,7 +297,7 @@ X/Twitter search requires **either** session cookies **or** an API key.
 
 **Option 2 — Xquik API Key (Recommended):**
 
-1. Sign up at [xquik.ai](https://xquik.ai) to get an API key.
+1. Sign up at [xquik.com](https://xquik.com/en/signup) to get an API key.
 2. Export it:
    ```bash
    export XQUIK_API_KEY="your_xquik_key"
@@ -434,11 +434,13 @@ uv run pytest --cov=web_search_mcp
 
 ## 🔒 Security
 
-Security posture, trust boundaries, and accepted risks: [docs/SECURITY.md](docs/SECURITY.md).
+Security posture, trust boundaries, and accepted risks: [SECURITY.md](SECURITY.md).
 
 ---
 
 ## 🤝 Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the full contributor guide — conventions, verification gates, architecture, and the release process.
 
 1. Fork the repository.
 2. Create a feature branch: `git checkout -b feat/my-new-tool`
@@ -450,3 +452,6 @@ Security posture, trust boundaries, and accepted risks: [docs/SECURITY.md](docs/
 ## 📄 License
 
 This project is licensed under the [MIT License](LICENSE).
+
+Third-party and vendored code (research-sources, @steipete/bird, Monid) is
+documented in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

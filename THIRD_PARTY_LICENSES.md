@@ -52,6 +52,47 @@ SOFTWARE.
 
 ---
 
+## @steipete/bird (vendored, `bird-search`)
+
+- **Project:** https://github.com/steipete/bird
+- **Vendored as:** version 0.8.0, `web_search_mcp/vendor/bird-search/` (search-only subset)
+- **Modules in this project derived from it:**
+  - `web_search_mcp/vendor/bird-search/bird-search.mjs` — search wrapper (from `@steipete/bird` CLI)
+  - `web_search_mcp/vendor/bird-search/lib/` — `twitter-client-search.js`, `twitter-client-base.js`, `twitter-client-features.js`, `twitter-client-utils.js`, `cookies.js`, `paginate-cursor.js`, `query-ids.json`, `runtime-query-ids.js`, `runtime-features.js`, `twitter-client-constants.js`, `twitter-client-types.js`
+
+  The vendored subset is imported by `web_search_mcp/social/x.py` (the `search_x`
+  tool) as an alternative to Xquik; it needs `AUTH_TOKEN`/`CT0` session cookies.
+  Its original `LICENSE` file is kept alongside the vendored code so the notice
+  travels with it in the built wheel.
+
+- **License:** MIT License
+
+```
+MIT License
+
+Copyright (c) 2025 Peter Steinberger
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
 ## Monid Free Social APIs (external per-call service)
 
 `web_search_mcp/sources/monid_reddit.py`, `monid_tiktok.py`, and

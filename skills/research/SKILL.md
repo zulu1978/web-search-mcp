@@ -5,6 +5,8 @@ description: Research a topic across many sources and synthesize what the eviden
 
 # Deep Research
 
+> Research workflow and structure inspired by the [last30days skill](https://github.com/mvanhorn/last30days-skill) (MIT License, © 2026 Matt Van Horn). No code is copied; this skill documents this server's own OmniSearch tools.
+
 ## Operating Principle
 
 Research is breadth-first, then depth-first. Map the landscape wide, then read the highest-signal sources in full. Do not jump to one source type and call it done: each platform shows a different facet of the topic.

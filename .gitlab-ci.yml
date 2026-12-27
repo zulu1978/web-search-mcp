@@ -90,6 +90,6 @@ ai_review:
   variables:
     OPENAI_BASE_URL: http://localhost:4000/v1
     OPENAI_API_KEY: $LOCAL_MODEL_KEY
-    AI_MODEL: claude-sonnet-5-5
+    AI_MODEL: claude-opus-5-5
   script:
     - npx -y @krotovm/gitlab-ai-review --inline-comments

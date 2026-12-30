@@ -14,6 +14,8 @@
 [![OmniSearch MCP server](https://mcprush.com/badge/zulu1978-omnisearch-mcp/card.svg)](https://mcprush.com/to/zulu1978-omnisearch-mcp?ref=badge)
 [![OmniSearch — Serverdex Report Card A](https://serverdex.io/server/io-github-zulu1978-web-search-mcp/report-badge.svg)](https://serverdex.io/server/io-github-zulu1978-web-search-mcp?utm_source=badge)
 
+[Serverdex – MCP server directory](https://serverdex.io)
+
 A comprehensive **Model Context Protocol (MCP)** server built with **FastMCP 4.2** that provides LLMs with real-time, high-fidelity access to the web. This server aggregates multiple search engines, social platforms, and developer tools into a single interface, allowing AI agents to perform deep research, track community sentiment, and analyze technical documentation.
 
 **New in 0.12.0**: Structured `ToolResult` output (markdown + JSON + metadata), response caching middleware (5-min TTL), error/timing/logging/rate-limiting middleware stack, and optional background tasks via `fastmcp[tasks]`.

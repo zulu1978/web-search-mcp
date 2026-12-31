@@ -1,14 +1,17 @@
 """LinkedIn search client — DuckDuckGo search + Jina Reader enrichment.
 
-1. Search DDG with site:linkedin.com query.
-2. Enrich results via Jina Reader (r.jina.ai) for clean markdown content.
-3. Parse LinkedIn page types: people, companies, posts, jobs, articles.
+1. Search DDG with site:linkedin.com query (retries up to 3 times).
+2. Fall back to Exa (domain=linkedin.com, needs EXA_API_KEY) if DDG fails or
+   returns no results.
+3. Enrich results via Jina Reader (r.jina.ai) for clean markdown content.
+4. Parse LinkedIn page types: people, companies, posts, jobs, articles.
 """
 
 from __future__ import annotations
 
 import logging
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any
 
@@ -17,6 +20,7 @@ from ddgs import DDGS
 
 from ..._config import DEPTH_LIMITS as _ALL_DEPTH_LIMITS
 from ..._config import ENRICH_LIMITS as _ALL_ENRICH_LIMITS
+from ..._models import ErrorResponse
 from ..._models.types import Depth
 from ..._utils import compute_relevance, format_results_markdown, token_overlap_relevance
 
@@ -76,36 +80,106 @@ def _build_ddg_query(query: str, content_type: str) -> str:
     return template.format(query=query)
 
 
+_DDG_TRIES = 3
+_DDG_RETRY_DELAY = 0.5
+
+
 def _search_via_ddg(
     query: str,
     content_type: str,
     max_results: int,
 ) -> list[dict[str, Any]]:
-    """Search LinkedIn via DuckDuckGo with site:linkedin.com filter."""
+    """Search LinkedIn via DuckDuckGo with site:linkedin.com filter.
+
+    DDG intermittently answers a site: query with a block/challenge page (no
+    usable LinkedIn URLs) or an error. Retry a couple of times before giving
+    up. If every attempt raised, raise too, so the tool reports a search error
+    instead of pretending there are no results.
+    """
     ddg_query = _build_ddg_query(query, content_type)
     logger.info("LinkedIn DDG search: %s (max=%d)", ddg_query, max_results)
 
+    last_error: Exception | None = None
+    for attempt in range(_DDG_TRIES):
+        try:
+            with DDGS() as ddgs:
+                raw_results = list(ddgs.text(ddg_query, max_results=max_results))
+            last_error = None
+        except Exception as e:
+            last_error = e
+            logger.warning(
+                "DDG search failed for LinkedIn (attempt %d/%d): %s",
+                attempt + 1,
+                _DDG_TRIES,
+                e,
+            )
+            raw_results = []
+
+        parsed: list[dict[str, Any]] = []
+        for i, r in enumerate(raw_results):
+            url = r.get("href") or r.get("url") or ""
+            if "linkedin.com" not in url:
+                continue
+            item = _parse_search_result(
+                title=r.get("title", ""),
+                url=url,
+                body=r.get("body", ""),
+                query=query,
+                index=i,
+            )
+            parsed.append(item)
+
+        if parsed:
+            return parsed
+        if attempt < _DDG_TRIES - 1:
+            time.sleep(_DDG_RETRY_DELAY * (attempt + 1))
+
+    if last_error is not None:
+        raise RuntimeError(f"DuckDuckGo search failed for LinkedIn: {last_error}") from last_error
+    return []
+
+
+def _search_via_exa(
+    query: str,
+    content_type: str,
+    max_results: int,
+) -> list[dict[str, Any]]:
+    """Search LinkedIn via Exa (fallback when DDG fails or returns nothing).
+
+    Scopes the search to linkedin.com and keeps only LinkedIn URLs.
+    Returns an empty list if Exa is unavailable or fails.
+    """
     try:
-        with DDGS() as ddgs:
-            raw_results = list(ddgs.text(ddg_query, max_results=max_results))
+        from ...search.exa import exa_search
+
+        fetch_n = max_results * 2 if content_type != "all" else max_results
+        response = exa_search(
+            query=query,
+            max_results=min(fetch_n, 100),
+            domain="linkedin.com",
+        )
     except Exception as e:
-        logger.warning("DDG search failed for LinkedIn: %s", e)
+        logger.warning("Exa LinkedIn fallback failed: %s", e)
+        return []
+
+    if isinstance(response, ErrorResponse):
+        logger.warning("Exa LinkedIn fallback returned an error: %s", response.error)
         return []
 
     parsed: list[dict[str, Any]] = []
-    for i, r in enumerate(raw_results):
-        url = r.get("href") or r.get("url") or ""
+    for i, r in enumerate(getattr(response, "results", []) or []):
+        url = r.href or r.url or ""
         if "linkedin.com" not in url:
             continue
-        item = _parse_search_result(
-            title=r.get("title", ""),
-            url=url,
-            body=r.get("body", ""),
-            query=query,
-            index=i,
+        parsed.append(
+            _parse_search_result(
+                title=r.title or "",
+                url=url,
+                body=r.body or "",
+                query=query,
+                index=i,
+            )
         )
-        parsed.append(item)
-
     return parsed
 
 
@@ -294,8 +368,18 @@ def search_linkedin(
     # Cap results by depth limits
     max_results = min(max_results, DEPTH_LIMITS.get(depth, DEPTH_LIMITS["default"]))
 
-    # Search via DDG
-    results = _search_via_ddg(query, content_type, max_results)
+    # Search via DDG, falling back to Exa on failure or zero results
+    try:
+        results = _search_via_ddg(query, content_type, max_results)
+    except RuntimeError as exc:
+        logger.warning("LinkedIn DDG search failed (%s); falling back to Exa", exc)
+        results = _search_via_exa(query, content_type, max_results)
+        if not results:
+            raise
+    else:
+        if not results:
+            logger.info("LinkedIn DDG returned no results; falling back to Exa")
+            results = _search_via_exa(query, content_type, max_results)
 
     # Filter by content type if specified
     if content_type != "all":

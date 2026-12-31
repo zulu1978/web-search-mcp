@@ -93,6 +93,38 @@ def test_search_x_surfaces_xquik_error_instead_of_empty(monkeypatch: Any) -> Non
     assert "HTTP 503" in result[0]["text"]
 
 
+def test_search_x_falls_back_to_bird_when_xquik_auth_fails(monkeypatch: Any) -> None:
+    monkeypatch.setenv("XQUIK_API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        x,
+        "_run_xquik_search",
+        lambda query, count, timeout: {
+            "error": "Xquik X search returned HTTP 401",
+            "items": [],
+        },
+    )
+    monkeypatch.setattr(x, "is_available", lambda: True)
+    monkeypatch.setattr(x, "is_authenticated", lambda: True)
+    monkeypatch.setattr(
+        x,
+        "_run_bird_search",
+        lambda query, count, timeout: {
+            "items": [
+                {
+                    "id": "123",
+                    "text": "from Bird",
+                    "createdAt": "2026-02-24T10:30:00.000Z",
+                    "author": {"username": "bird"},
+                }
+            ]
+        },
+    )
+
+    result = x.search_x("mcp", depth="quick")
+
+    assert result[0]["text"] == "from Bird"
+
+
 def test_search_x_surfaces_bird_error_instead_of_empty(monkeypatch: Any) -> None:
     monkeypatch.delenv("XQUIK_API_KEY", raising=False)
     monkeypatch.setattr(x, "is_available", lambda: True)

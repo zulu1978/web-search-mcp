@@ -45,8 +45,8 @@ The server provides 40 tools categorized by their primary use case:
 | `search_github`         | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Single-word queries match titles first; multi-word queries search all fields. Optional `GITHUB_TOKEN` (higher rate limit). | Bug tracking, feature requests, community sentiment    |
 | `fetch_github_comments` | Fetch comments on a GitHub Issue/PR, ranked by reactions. REST-based; no `gh` needed.                                            | Reading the discussion on a known issue/PR             |
 | `fetch_github_thread`   | Fetch a GitHub Issue/PR body + metadata (state, author, reactions). Requires `gh` CLI.                                           | Deep-diving into a specific issue/PR body              |
-| `search_x`              | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key). Backend failures return an `XERR` warning item instead of an empty list. | Breaking news, community reactions, engagement signals |
-| `search_linkedin`       | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                               | Professional profiles, company research, job search    |
+| `search_x`              | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key). If Xquik rejects the API key (HTTP 401/403), it falls back to the Bird CLI when available. Backend failures return an `XERR` warning item instead of an empty list. | Breaking news, community reactions, engagement signals |
+| `search_linkedin`       | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). Retries DDG up to 3 times and falls back to Exa (needs `EXA_API_KEY`) when DDG fails or returns nothing. No API key needed. | Professional profiles, company research, job search    |
 | `search_digg`           | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.                | AI trends, curated high-signal discourse               |
 | `search_techmeme`       | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                            | Tech industry news, major announcements                |
 | `search_polymarket`     | Prediction markets with real-money odds via public Gamma API. Multi-query expansion + acronym credit.                            | Forecasting, sentiment, real-money odds on events      |
@@ -251,7 +251,7 @@ Most tools work **out of the box with zero configuration**. The following enviro
 
 | Variable                      | Required For                                                                       | How to Get It                                               |
 | ----------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback)                                         | Sign up at [exa.ai](https://exa.ai)                         |
+| `EXA_API_KEY`                 | Exa AI semantic search (optional fallback for `search_web`, `fetch_page`, and `search_linkedin`) | Sign up at [exa.ai](https://exa.ai)                         |
 | `GITHUB_TOKEN`                | Higher GitHub API rate limits (optional)                                           | Generate a [GitHub PAT](https://github.com/settings/tokens) |
 | `AUTH_TOKEN`                  | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
 | `CT0`                         | X/Twitter search via Bird CLI (required)                                           | Session cookie from x.com (see below)                       |
@@ -309,7 +309,7 @@ X/Twitter search requires **either** session cookies **or** an API key.
 
 ### Setting Up Exa AI (Optional)
 
-Exa provides semantic search and JS-heavy page fallback:
+Exa provides semantic search and JS-heavy page fallback for `search_web`, `fetch_page`, and `search_linkedin`:
 
 ```bash
 export EXA_API_KEY="your_exa_key"
@@ -409,8 +409,9 @@ search_polymarket(query="AI breakthrough", depth="deep")  # expanded query searc
 | -------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------- |
 | **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs          |
 | **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                                        |
-| **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                                     |
+| **`search_x` returns 401**             | Expired X session cookies, or an invalid `XQUIK_API_KEY` | Re-extract `auth_token` and `ct0` from x.com. An invalid Xquik key falls back to the Bird CLI when Bird is set up |
 | **`search_x` returns an `XERR` item**  | X backend failed (cookies, rate limit, or network) | Read the item text; refresh cookies or set `XQUIK_API_KEY` and retry             |
+| **`search_linkedin` returns an error** | DDG failed and the Exa fallback also failed or is not set | Set `EXA_API_KEY` or retry later                                                |
 | **`read_x_timeline` returns `network_error` / `timeout`** | FxTwitter timeline endpoint is slow or down | Wait and retry, or use `read_x_post` for one post; the tool already retries 3 times |
 | **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
 | **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |

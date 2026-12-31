@@ -59,8 +59,9 @@ Current call sites for the Exa search function:
 | File | Line | Context |
 |------|------|---------|
 | `server.py` | 132 | `search_web` auto-fallback path |
+| `social/linkedin/client.py` | `_search_via_exa` | `search_linkedin` fallback when its DDG search fails or returns nothing |
 
-`exa_search` is only called from `search_web`. Splitting would add minimal new code but remove the single point of fallback orchestration.
+`exa_search` is called from `search_web` and as an optional fallback in `search_linkedin`. The LinkedIn fallback does not change this decision: `search_web` stays unified, and Exa remains the shared fallback backend. Splitting would add minimal new code but remove the single point of fallback orchestration for web search.
 
 ## What changes if we split (for completeness)
 

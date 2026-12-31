@@ -376,6 +376,8 @@ def search_linkedin(
     Role: Professional discovery. Use this to find people, companies, jobs,
     posts, and articles on LinkedIn. Strategy mirrors agent-reach reference:
     DDG site:linkedin.com search with Jina Reader (r.jina.ai) enrichment.
+    DDG retries up to 3 times and falls back to Exa (needs EXA_API_KEY) when
+    DDG fails or returns no results.
 
     Args:
         query: Search query string
@@ -397,7 +399,8 @@ def search_linkedin(
         - "AI agents" content_type="posts" — find thought leadership posts
 
     Error Handling:
-        - DDG rate limits: Try a different query or wait
+        - DDG rate limits: Retries, then falls back to Exa when EXA_API_KEY is set
+        - DDG and Exa both fail: Returns an error
         - Jina fetch failures: Results returned with snippet only
         - Empty results: Broaden query or try different content_type
 
@@ -943,7 +946,8 @@ def search_x(
 
     Authentication: Set XQUIK_API_KEY for the Xquik backend. Otherwise
     set AUTH_TOKEN and CT0 environment variables (session cookies from a
-    logged-in x.com browser session) for the vendored Bird CLI.
+    logged-in x.com browser session) for the vendored Bird CLI. If Xquik
+    rejects the API key (HTTP 401/403), it falls back to Bird when available.
 
     Args:
         query: Search query string

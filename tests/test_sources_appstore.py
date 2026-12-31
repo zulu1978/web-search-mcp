@@ -27,7 +27,7 @@ def stub_fetch(monkeypatch, *pairs, record=None):
     A payload that is a base.SourceError instance is raised instead of returned.
     """
 
-    def fake(url, *, limiter=None, timeout=15.0):
+    def fake(url, *, limiter=None, timeout=15.0, headers=None):
         if record is not None:
             record.append(url)
         for needle, payload in pairs:
@@ -38,6 +38,16 @@ def stub_fetch(monkeypatch, *pairs, record=None):
         raise AssertionError(f"unexpected URL requested: {url}")
 
     monkeypatch.setattr(appstore.base, "fetch_json", fake)
+
+
+def empty_rss_for_app():
+    """An RSS review feed with no entries, matching the app fixture's id."""
+    feed = load("rss")
+    del feed["feed"]["entry"]
+    for link in feed["feed"]["link"]:
+        if link["attributes"]["rel"] not in ("self", "alternate", "id"):
+            link["attributes"]["href"] = ""
+    return feed
 
 
 def no_dns(monkeypatch):
@@ -193,11 +203,12 @@ def test_read_private_or_unsupported_url_is_usage_error(monkeypatch):
     assert resp.error == "usage"
 
 
-def test_read_empty_feed_returns_listing_without_reviews(monkeypatch):
+def test_read_empty_feed_and_empty_web_api_returns_listing_without_reviews(monkeypatch):
     stub_fetch(
         monkeypatch,
         ("/lookup?", load("wiki")),
         ("/rss/customerreviews", load("empty_feed")),
+        ("apps.apple.com/api/apps", load("web_reviews_empty")),
     )
     resp = appstore.read_appstore("324715238")
     assert isinstance(resp, SearchResponse)
@@ -262,7 +273,7 @@ def test_read_identity_and_format_drift_fail_closed(monkeypatch, stage, expected
         elif stage == "review":
             feed["feed"]["entry"][1]["link"]["attributes"]["href"] += "&id=1"
         else:
-            del feed["feed"]["entry"]
+            feed["feed"]["entry"] = "not-a-list"
     stub_fetch(monkeypatch, *pairs)
     resp = appstore.read_appstore("874139669")
     assert isinstance(resp, ErrorResponse)
@@ -274,6 +285,80 @@ def test_read_unknown_app_is_not_found(monkeypatch):
     resp = appstore.read_appstore("874139669")
     assert isinstance(resp, ErrorResponse)
     assert resp.error == "not_found"
+
+
+def test_read_falls_back_to_web_reviews_when_rss_feed_is_empty(monkeypatch):
+    record = []
+    stub_fetch(
+        monkeypatch,
+        ("/lookup?", load("app")),
+        ("/rss/customerreviews", empty_rss_for_app()),
+        ("apps.apple.com/api/apps", load("web_reviews")),
+        record=record,
+    )
+    resp = appstore.read_appstore("874139669", max_reviews=2)
+    assert isinstance(resp, SearchResponse)
+    listing, first, second = resp.results
+    assert listing.title == "Signal - Private Messenger"
+    assert first.title == "😊❤️"
+    assert "5/5" in first.body
+    assert second.title != first.title
+    web_urls = [u for u in record if "apps.apple.com/api/apps" in u]
+    assert len(web_urls) == 1
+    assert "sort=recent" in web_urls[0] and "limit=20" in web_urls[0]
+
+
+def test_read_web_reviews_follows_next_page_and_sorts(monkeypatch):
+    page1 = load("web_reviews")
+    page2 = {"data": [page1["data"][0]]}  # duplicate id is skipped
+    calls = {"n": 0}
+
+    def fake(url, *, limiter=None, timeout=15.0, headers=None):
+        if "/lookup?" in url:
+            return load("app")
+        if "/rss/customerreviews" in url:
+            return empty_rss_for_app()
+        calls["n"] += 1
+        return page1 if calls["n"] == 1 else page2
+
+    monkeypatch.setattr(appstore.base, "fetch_json", fake)
+    resp = appstore.read_appstore("874139669", sort="helpful", max_reviews=5)
+    assert isinstance(resp, SearchResponse)
+    # listing + 3 unique reviews; the duplicate on page 2 is dropped
+    assert resp.total_results == 4
+
+
+def test_read_web_reviews_retries_rate_limit_once(monkeypatch):
+    monkeypatch.setattr(appstore.time, "sleep", lambda _s: None)
+    calls = {"n": 0}
+
+    def fake(url, *, limiter=None, timeout=15.0, headers=None):
+        if "/lookup?" in url:
+            return load("app")
+        if "/rss/customerreviews" in url:
+            return empty_rss_for_app()
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise base.SourceError("rate_limited", "429")
+        return load("web_reviews")
+
+    monkeypatch.setattr(appstore.base, "fetch_json", fake)
+    resp = appstore.read_appstore("874139669", max_reviews=2)
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 3
+    assert calls["n"] == 2
+
+
+def test_read_web_reviews_bad_payload_is_upstream_error(monkeypatch):
+    stub_fetch(
+        monkeypatch,
+        ("/lookup?", load("app")),
+        ("/rss/customerreviews", empty_rss_for_app()),
+        ("apps.apple.com/api/apps", {"unexpected": True}),
+    )
+    resp = appstore.read_appstore("874139669")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "upstream_error"
 
 
 def test_read_feed_refusal_maps_to_error_response(monkeypatch):

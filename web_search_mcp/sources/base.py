@@ -74,7 +74,13 @@ def _raise_refusal(status: int, body: bytes, source: str, *, html_is_block: bool
         raise SourceError("blocked", f"{source} returned a page instead of data (HTTP {status})")
 
 
-def _get(url: str, *, limiter: Any, timeout: float) -> httpx.Response:
+def _get(
+    url: str,
+    *,
+    limiter: Any,
+    timeout: float,
+    headers: dict[str, str] | None = None,
+) -> httpx.Response:
     """One rate-limited GET through the server's httpx client.
 
     Raises :class:`SourceError` (``network_error``) when no response arrives.
@@ -83,6 +89,8 @@ def _get(url: str, *, limiter: Any, timeout: float) -> httpx.Response:
         limiter.acquire()
     client = get_json_client(timeout=timeout)
     try:
+        if headers:
+            return client.get(url, headers=headers)
         return client.get(url)
     except httpx.TransportError as exc:
         raise SourceError(
@@ -90,14 +98,20 @@ def _get(url: str, *, limiter: Any, timeout: float) -> httpx.Response:
         ) from None
 
 
-def fetch_json(url: str, *, limiter: Any = None, timeout: float = 15.0) -> Any:
+def fetch_json(
+    url: str,
+    *,
+    limiter: Any = None,
+    timeout: float = 15.0,
+    headers: dict[str, str] | None = None,
+) -> Any:
     """GET *url* and return the decoded JSON, or raise :class:`SourceError`.
 
     Status mapping: 429 → ``rate_limited``, 401 → ``auth_failed``, 403 →
     ``blocked``, an HTML body in place of data → ``blocked``, 404 →
     ``not_found``, anything else non-200 → ``upstream_error``.
     """
-    response = _get(url, limiter=limiter, timeout=timeout)
+    response = _get(url, limiter=limiter, timeout=timeout, headers=headers)
     body = response.content
     _raise_refusal(response.status_code, body, "source", html_is_block=True)
     if response.status_code == 404:
@@ -110,13 +124,19 @@ def fetch_json(url: str, *, limiter: Any = None, timeout: float = 15.0) -> Any:
         raise SourceError("upstream_error", "source returned invalid JSON") from None
 
 
-def fetch_text(url: str, *, limiter: Any = None, timeout: float = 20.0) -> str:
+def fetch_text(
+    url: str,
+    *,
+    limiter: Any = None,
+    timeout: float = 20.0,
+    headers: dict[str, str] | None = None,
+) -> str:
     """GET *url* and return its decoded text, or raise :class:`SourceError`.
 
     For HTML sources (LinkedIn): no HTML-is-a-block heuristic — the caller's
     parser decides what a login wall looks like.
     """
-    response = _get(url, limiter=limiter, timeout=timeout)
+    response = _get(url, limiter=limiter, timeout=timeout, headers=headers)
     _raise_refusal(response.status_code, response.content, "source", html_is_block=False)
     if response.status_code == 404:
         raise SourceError("not_found", "source answered HTTP 404")

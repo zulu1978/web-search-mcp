@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4] - 2026-12-31
+
+### Fixed
+
+- `read_appstore` now reads customer reviews from the App Store web API (`apps.apple.com/api/apps/v1/.../reviews`) when Apple's RSS review feed returns no entries. Apple's feed now answers 200 with an empty feed for every app; the listing was returned with no reviews.
+- `read_x_trends` now retries an empty `trends` array (FxTwitter answers 200 with `trends: []` while its trending feed warms up) up to 3 times.
+- `read_x_media` / `read_x_timeline` / all FxTwitter reads now use a 20s request timeout instead of 15s, since FxTwitter can take 7-16s to answer.
+- `search_x` now keeps only posts that mention every plain query term, so unrelated posts from loose keyword matching are dropped. If no post matches all terms, it returns the original results.
+
 ## [1.1.3] - 2026-12-31
 
 ### Added

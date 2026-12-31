@@ -422,6 +422,21 @@ def test_read_x_media_invalid_handle_is_usage(monkeypatch: pytest.MonkeyPatch) -
     assert resp.error == "usage"
 
 
+def test_read_x_media_uses_longer_fxtwitter_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FxTwitter can take 7-16s; reads pass FX_TIMEOUT above the 15s default."""
+    timeouts: list[float] = []
+
+    def fake(url: str, *, limiter=None, timeout: float = 15.0) -> object:
+        timeouts.append(timeout)
+        return _load("x_fx_media.json")
+
+    monkeypatch.setattr(base, "fetch_json", fake)
+    resp = xmod.read_x_media("mitchellh")
+    assert isinstance(resp, SearchResponse)
+    assert timeouts == [xmod.FX_TIMEOUT]
+    assert xmod.FX_TIMEOUT > 15.0
+
+
 def test_read_x_media_not_found_maps_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
     _allow_public_urls(monkeypatch)
     _stub_error(monkeypatch, "not_found", "source answered HTTP 404")
@@ -464,12 +479,34 @@ def test_read_x_trends_count_clamped(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_read_x_trends_empty_is_valid_empty_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An empty trends list is a valid empty result, not an error."""
-    _stub_json(monkeypatch, "x_fx_trends_empty.json")
+    """An empty trends list is a valid empty result, not an error (retried first)."""
+    monkeypatch.setattr(xmod.time, "sleep", lambda _s: None)
+    stub = _stub_json(monkeypatch, "x_fx_trends_empty.json")
     resp = xmod.read_x_trends()
     assert isinstance(resp, SearchResponse)
     assert resp.total_results == 0
     assert resp.results == []
+    assert len(stub.urls) == xmod.FX_TRIES
+
+
+def test_read_x_trends_retries_empty_answer_then_succeeds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FxTwitter can answer 200 with an empty trends array; retry and return trends."""
+    monkeypatch.setattr(xmod.time, "sleep", lambda _s: None)
+    full = _load("x_fx_trends.json")
+    empty = _load("x_fx_trends_empty.json")
+    calls = {"n": 0}
+
+    def fake(url: str, *, limiter=None, timeout: float = 15.0) -> dict:
+        calls["n"] += 1
+        return full if calls["n"] == 2 else empty
+
+    monkeypatch.setattr(base, "fetch_json", fake)
+    resp = xmod.read_x_trends(count=3)
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 3
+    assert calls["n"] == 2
 
 
 def test_read_x_trends_code_404_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -66,6 +66,15 @@ def test_filter_relevant_results_keeps_all_when_nothing_matches() -> None:
     assert x.filter_relevant_results(items, "network automation") == items
 
 
+def test_filter_relevant_results_does_not_stem_short_words() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "let people release things", "url": "u1", "author_handle": "a"},
+        {"id": "X2", "text": "press release news", "url": "u2", "author_handle": "b"},
+    ]
+    kept = x.filter_relevant_results(items, "press release")
+    assert [i["id"] for i in kept] == ["X2"]
+
+
 def test_filter_relevant_results_single_term_keeps_all() -> None:
     items: list[x.TweetItem] = [
         {"id": "X1", "text": "hello", "url": "u1", "author_handle": "a"},

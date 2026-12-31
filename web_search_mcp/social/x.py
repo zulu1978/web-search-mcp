@@ -275,7 +275,7 @@ def filter_relevant_results(parsed: list[TweetItem], query: str) -> list[TweetIt
 
     def matches(item: TweetItem) -> bool:
         haystack = f"{item.get('text', '')} {item.get('author_handle', '')}".lower()
-        return all(term in haystack or term.rstrip("s") in haystack for term in terms)
+        return all(term in haystack for term in terms)
 
     kept = [item for item in parsed if matches(item)]
     return kept if kept else parsed

@@ -3,6 +3,8 @@
 Uses the vendored bird-search.mjs (MIT, @steipete/bird v0.8.0) to query
 Twitter's GraphQL API directly. No API key needed, just two cookies from
 a logged-in X session. If XQUIK_API_KEY is set, searches use Xquik instead.
+If Xquik rejects the key (HTTP 401/403) and Bird is available, searches fall back
+to Bird.
 
 Authentication:
     Set XQUIK_API_KEY for Xquik. Otherwise set AUTH_TOKEN and CT0 environment
@@ -64,6 +66,11 @@ def is_authenticated() -> bool:
 def _xquik_api_key() -> str:
     """Return the configured Xquik API key, if present."""
     return os.environ.get("XQUIK_API_KEY", "").strip()
+
+
+def _is_auth_error(error: str) -> bool:
+    """True when an Xquik error string reports an auth rejection (401/403)."""
+    return "HTTP 401" in error or "HTTP 403" in error
 
 
 def _build_env() -> dict[str, str]:
@@ -404,6 +411,12 @@ def search_x(
     # Run search (effect)
     if backend == "xquik":
         response = _run_xquik_search(search_query, count, timeout)
+        error = response.get("error")
+        # A bad/expired Xquik key is a config fault, not an X outage: if the
+        # Bird CLI is ready, use it instead of failing the whole search.
+        if error and _is_auth_error(str(error)) and is_available() and is_authenticated():
+            logger.warning("Xquik auth failed (%s); falling back to Bird CLI", error)
+            response = _run_bird_search(search_query, count, timeout)
     else:
         if not is_available():
             return [

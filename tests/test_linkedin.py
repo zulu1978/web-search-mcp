@@ -118,6 +118,172 @@ def test_parse_linkedin_page_posts_content_preview_branch() -> None:
     assert "It is amazing and fast." in preview
 
 
+def test_search_via_ddg_retries_after_bad_urls(monkeypatch) -> None:
+    calls: list[str] = []
+    replies = [
+        [{"title": "X", "href": "/go/v1/abc", "body": ""}],
+        [
+            {
+                "title": "Jane Doe - LinkedIn",
+                "href": "https://www.linkedin.com/in/janedoe",
+                "body": "Engineer",
+            }
+        ],
+    ]
+
+    class FakeDDGS:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def text(self, query: str, max_results: int):
+            calls.append(query)
+            return replies[len(calls) - 1]
+
+    monkeypatch.setattr(client, "DDGS", FakeDDGS)
+    monkeypatch.setattr(client, "_DDG_RETRY_DELAY", 0)
+
+    items = client._search_via_ddg("network automation", "people", 5)
+
+    assert len(calls) == 2
+    assert len(items) == 1
+    assert items[0]["url"] == "https://www.linkedin.com/in/janedoe"
+
+
+def test_search_via_ddg_raises_when_ddg_always_errors(monkeypatch) -> None:
+    class FailingDDGS:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def text(self, query: str, max_results: int):
+            raise RuntimeError("DDG blocked")
+
+    monkeypatch.setattr(client, "DDGS", FailingDDGS)
+    monkeypatch.setattr(client, "_DDG_RETRY_DELAY", 0)
+
+    try:
+        client._search_via_ddg("network automation", "posts", 5)
+    except RuntimeError as exc:
+        assert "DDG blocked" in str(exc)
+    else:
+        raise AssertionError("expected RuntimeError")
+
+
+def test_search_via_exa_keeps_linkedin_urls_only(monkeypatch) -> None:
+    from web_search_mcp._models import SearchResult, build_search_response
+    from web_search_mcp.search import exa
+
+    def fake_exa_search(**kwargs):
+        assert kwargs["domain"] == "linkedin.com"
+        return build_search_response(
+            [
+                SearchResult(
+                    title="Jane Doe - LinkedIn",
+                    href="https://www.linkedin.com/in/janedoe",
+                    url="https://www.linkedin.com/in/janedoe",
+                ),
+                SearchResult(
+                    title="Not LinkedIn",
+                    href="https://example.com/jane",
+                    url="https://example.com/jane",
+                ),
+            ],
+            kwargs["query"],
+        )
+
+    monkeypatch.setattr(exa, "exa_search", fake_exa_search)
+
+    items = client._search_via_exa("network automation", "all", 5)
+
+    assert len(items) == 1
+    assert items[0]["url"] == "https://www.linkedin.com/in/janedoe"
+    assert items[0]["content_type"] == "people"
+
+
+def test_search_via_exa_returns_empty_on_error(monkeypatch) -> None:
+    from web_search_mcp.search import exa
+
+    def failing_exa_search(**_kwargs):
+        raise RuntimeError("Exa down")
+
+    monkeypatch.setattr(exa, "exa_search", failing_exa_search)
+
+    assert client._search_via_exa("network automation", "all", 5) == []
+
+
+def test_search_linkedin_falls_back_to_exa_when_ddg_errors(monkeypatch) -> None:
+    def failing_ddg(*_args, **_kwargs):
+        raise RuntimeError("DDG blocked")
+
+    exa_items = [
+        {
+            "id": "LI1",
+            "name": "Jane Doe",
+            "headline": "Engineer",
+            "snippet": "",
+            "url": "https://www.linkedin.com/in/janedoe",
+            "content_type": "people",
+            "relevance": 1.0,
+            "why_relevant": "LinkedIn people: Jane Doe",
+            "engagement": {},
+        }
+    ]
+    monkeypatch.setattr(client, "_search_via_ddg", failing_ddg)
+    monkeypatch.setattr(client, "_search_via_exa", lambda *_a, **_k: exa_items)
+    monkeypatch.setattr(client, "enrich_linkedin_results", lambda results, depth: results)
+
+    items = client.search_linkedin("network automation", "people", 5)
+
+    assert len(items) == 1
+    assert items[0]["url"] == "https://www.linkedin.com/in/janedoe"
+
+
+def test_search_linkedin_falls_back_to_exa_on_empty_ddg(monkeypatch) -> None:
+    monkeypatch.setattr(client, "_search_via_ddg", lambda *_a, **_k: [])
+    monkeypatch.setattr(
+        client,
+        "_search_via_exa",
+        lambda *_a, **_k: [
+            {
+                "id": "LI1",
+                "name": "Jane Doe",
+                "headline": "Engineer",
+                "snippet": "",
+                "url": "https://www.linkedin.com/in/janedoe",
+                "content_type": "people",
+                "relevance": 1.0,
+                "why_relevant": "LinkedIn people: Jane Doe",
+                "engagement": {},
+            }
+        ],
+    )
+    monkeypatch.setattr(client, "enrich_linkedin_results", lambda results, depth: results)
+
+    items = client.search_linkedin("network automation", "people", 5)
+
+    assert len(items) == 1
+
+
+def test_search_linkedin_reraises_when_exa_also_empty(monkeypatch) -> None:
+    def failing_ddg(*_args, **_kwargs):
+        raise RuntimeError("DDG blocked")
+
+    monkeypatch.setattr(client, "_search_via_ddg", failing_ddg)
+    monkeypatch.setattr(client, "_search_via_exa", lambda *_a, **_k: [])
+
+    try:
+        client.search_linkedin("network automation", "people", 5)
+    except RuntimeError as exc:
+        assert "DDG blocked" in str(exc)
+    else:
+        raise AssertionError("expected RuntimeError")
+
+
 def test_parse_linkedin_page_articles_content_preview_branch() -> None:
     url = "https://www.linkedin.com/pulse/hello-world"
     content = (

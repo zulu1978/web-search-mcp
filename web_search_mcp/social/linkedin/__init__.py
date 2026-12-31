@@ -1,6 +1,7 @@
 """LinkedIn search tool for MCP — DDG search + Jina AI enrichment.
 
-Searches LinkedIn via DuckDuckGo with site:linkedin.com filter and enriches
+Searches LinkedIn via DuckDuckGo with site:linkedin.com filter (retries up to
+3 times, falls back to Exa when DDG fails or returns no results) and enriches
 results using Jina Reader (r.jina.ai) to bypass bot protection.
 """
 
@@ -56,12 +57,13 @@ def linkedin_search_tool(
     depth: Depth = "default",
     response_format: ResponseFormat = "markdown",
 ) -> str | SearchResponse | ErrorResponse:
-    """Search LinkedIn via DuckDuckGo + Jina Reader enrichment.
+    """Search LinkedIn via DuckDuckGo (Exa fallback) + Jina Reader enrichment.
 
     Role: Professional network search. Use this to find people, companies,
     posts, jobs, and articles on LinkedIn without API authentication.
 
-    Workflow: DDG site:linkedin.com search -> Jina Reader enrichment for clean content.
+    Workflow: DDG site:linkedin.com search -> Exa fallback if DDG fails or returns
+    nothing -> Jina Reader enrichment for clean content.
 
     Args:
         query: Search query string

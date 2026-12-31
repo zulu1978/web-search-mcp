@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-31
+
+### Added
+
+- Offline tests for the two fallbacks below (`tests/test_x.py`, `tests/test_linkedin.py`).
+
+### Fixed
+
+- `search_x` now falls back to the Bird CLI when Xquik rejects the API key (HTTP 401/403) and Bird is available and authenticated.
+- `search_linkedin` now retries DuckDuckGo up to 3 times and falls back to Exa when DDG fails or returns no results.
+
 ## [1.1.2] - 2026-12-31
 
 ### Added

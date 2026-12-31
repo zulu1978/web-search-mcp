@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `SearchResult` now has an optional `date` field. Items with `published_at` or `date` keep it, and the shared markdown formatter prints it under each result.
+- Offline tests for the five fixes below (`tests/test_x.py`, `test_sources_x.py`, `test_github_internals.py`, `test_tools_wikipedia.py`, `test_sources_base.py`, `test_sources_formatters.py`).
+
+### Fixed
+
+- `search_x` now returns a single `XERR` item when the backend fails, instead of an empty "No X/Twitter results found" list that hid the error.
+- `read_x_timeline` now retries transient `network_error` and `timeout` failures up to 3 tries (same as `not_found` / `upstream_error`).
+- `search_github` adds `in:title` only to single-word queries; multi-word queries now search all fields and return results.
+- `search_wikipedia` caps the default output at 12,000 chars (`WIKIPEDIA_MAX_CHARS` still overrides it).
+
 ## [1.1.1] - 2026-12-27
 
 ### Fixed

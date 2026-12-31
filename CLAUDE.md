@@ -18,7 +18,8 @@ FastMCP server exposing web search / social / reference tools. Registry (`server
 - `search_web`: DDG first → Exa fallback on error or zero results.
 - `fetch_page`: httpx → trafilatura → Exa server-side render (if `EXA_API_KEY`).
 - FastMCP 4.2 requires `structured_content` to be a dict or `None` — route non-dicts through `_structured_dict(...)` in `server.py`.
-- FxTwitter is flaky; `read_x_*` retries `not_found`/`upstream_error` up to 3 times (`FX_TRIES`), fails fast on rate-limit/block. A single live failure is not a bug — probe with curl across a few minutes.
+- FxTwitter is flaky; `read_x_*` retries `not_found`/`upstream_error`/`network_error`/`timeout` up to 3 times (`FX_TRIES`, short backoff), fails fast on rate-limit/block. A single live failure is not a bug — probe with curl across a few minutes.
+- `search_x` returns a single `XERR` item when the backend fails — never an empty list that hides the error. `search_github` adds `in:title` only for single-word queries; multi-word queries search all fields. `search_wikipedia` caps default output at 12,000 chars (`WIKIPEDIA_MAX_CHARS` overrides). Items with `published_at`/`date` carry `SearchResult.date`, shown by the shared formatter.
 - Monid `/v1/run` 404 = documented no-match → `not_found`, not `upstream_error`; `/v1/inspect` is the schema ground truth.
 - Upstream resilience: `_utils/circuit_breaker.py` is a per-source circuit breaker (threshold: FxTwitter 3, Monid 5; 60s cooldown; half-open probe; bounded registry 512; injectable clock). Retries cover transient blips; a tripped breaker fails fast with a `CircuitOpenError` (retry_after) instead of retrying a known-sick upstream. 4xx/404/429/auth/config errors never trip it — only sustained 5xx/network failures do.
 

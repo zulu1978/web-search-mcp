@@ -75,6 +75,6 @@ Put contradictions first because they are what the user must act on. Omit empty 
 ## Pitfalls
 
 - A null result from X, LinkedIn, or a credential-gated tool is not evidence of absence. `search_github` returns nothing without a token or `gh` login; `search_x` needs cookies or an API key; `fetch_github_thread` needs `gh`.
-- `search_github` matches issue and PR titles only and sorts by reactions, so an old popular thread can outrank a newer relevant one. Check `state` and date.
+- `search_github` adds `in:title` only for single-word queries; multi-word queries search all fields. It sorts by reactions, so an old popular thread can outrank a newer relevant one. Check `state` and date.
 - `fetch_page` cannot get past paywalls or login walls; report those as unverified. The `read_*` tools are the mitigation for Reddit, X, LinkedIn, HN, YouTube, and TikTok, which `fetch_page` cannot reach (login/scrape walls).
 - Read-only means read-only: no file writes, no commits, no edits to the plan.

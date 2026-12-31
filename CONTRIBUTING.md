@@ -100,8 +100,9 @@ Rules of thumb:
 
 Tests live in `tests/` and are **offline by default** — they stub `base.fetch_json` / the HTTP client and use real fixtures from `tests/fixtures/`.
 
-- `tests/test_sources_x.py` — the FxTwitter `read_x_*` tools (retry, 404 handling, parsing).
-- `tests/test_x.py` — the `search_x` backend (Xquik / Bird CLI selection, tweet parsing).
+- `tests/test_sources_x.py` — the FxTwitter `read_x_*` tools (retry on 404/5xx/timeout, parsing).
+- `tests/test_x.py` — the `search_x` backend (Xquik / Bird CLI selection, tweet parsing, `XERR` error surfacing).
+- `tests/test_tools_wikipedia.py` — the `search_wikipedia` default 12,000-char cap.
 - `tests/test_e2e_tools.py` — **live** end-to-end suite; only runs with `SEARCH_MCP_CHECK_ONLINE=1` and needs credentials/network. It covers the original search tools — add live coverage here when you add a new `read_*`/`search_*` tool.
 
 **When you add or change a tool, add a regression test.** Prefer a stateful stub over a mock: assert both the happy path and the failure path (`not_found`, `upstream_error`, `usage`, `rate_limited`). Never fabricate data in a fixture — seed it from a real upstream response so the fixture reflects the actual contract.
@@ -138,7 +139,9 @@ The server is a FastMCP registry in `server.py`; implementations are split by co
 
 ### Upstream resilience
 
-- **FxTwitter** (`api.fxtwitter.com/2`) intermittently answers 404 for a valid post and can 500 on `/profile/{handle}/statuses` for minutes. The `read_x_*` tools retry `not_found`/`upstream_error` up to 3 times (`FX_TRIES`) and fail fast on `rate_limited`/`blocked`/`usage`. A lasting 404/500 is an outage, not an empty result.
+- **FxTwitter** (`api.fxtwitter.com/2`) intermittently answers 404 for a valid post and can 500 on `/profile/{handle}/statuses` for minutes (that endpoint has also hung for 28–48s before a 404/500). The `read_x_*` tools retry `not_found`/`upstream_error`/`network_error`/`timeout` up to 3 times (`FX_TRIES`, backoff `0.25 * (attempt + 1)`s) and fail fast on `rate_limited`/`blocked`/`usage`. A lasting 404/500 is an outage, not an empty result.
+- **GitHub Search** — `search_github` adds `in:title` only to single-word queries; multi-word queries search all fields. Results sort by reactions.
+- **Wikipedia** — `search_wikipedia` caps default output at 12,000 chars via `WIKIPEDIA_MAX_CHARS` (env override still wins).
 - **Monid** `/v1/run` answers HTTP 404 as its documented no-match signal → map to `not_found`, **not** `upstream_error`. `/v1/inspect` is the ground truth for an endpoint's input schema.
 - **Circuit breaker** (`_utils/circuit_breaker.py`): per-source, threshold (FxTwitter 3, Monid 5), 60s cooldown, half-open probe. Only sustained 5xx/network failures trip it; 4xx/404/429/auth/config errors never do.
 

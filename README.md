@@ -42,10 +42,10 @@ The server provides 40 tools categorized by their primary use case:
 | Tool                    | Description                                                                                                                      | Best For                                               |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `search_hackernews`     | Technical discourse, startup news, and developer opinions via the Algolia HN API.                                                | Tech news, startup discussions, developer opinions     |
-| `search_github`         | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Optional `GITHUB_TOKEN` (higher rate limit). | Bug tracking, feature requests, community sentiment    |
+| `search_github`         | Search for Issues and PRs to track bugs, feature requests, and community sentiment. Single-word queries match titles first; multi-word queries search all fields. Optional `GITHUB_TOKEN` (higher rate limit). | Bug tracking, feature requests, community sentiment    |
 | `fetch_github_comments` | Fetch comments on a GitHub Issue/PR, ranked by reactions. REST-based; no `gh` needed.                                            | Reading the discussion on a known issue/PR             |
 | `fetch_github_thread`   | Fetch a GitHub Issue/PR body + metadata (state, author, reactions). Requires `gh` CLI.                                           | Deep-diving into a specific issue/PR body              |
-| `search_x`              | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key).                  | Breaking news, community reactions, engagement signals |
+| `search_x`              | Real-time discourse and breaking news via Xquik API or vendored Bird CLI (requires session cookies or API key). Backend failures return an `XERR` warning item instead of an empty list. | Breaking news, community reactions, engagement signals |
 | `search_linkedin`       | Search people, companies, jobs, posts via DuckDuckGo + Jina Reader (r.jina.ai). No API key needed.                               | Professional profiles, company research, job search    |
 | `search_digg`           | Curated AI discourse clusters from ~1000 high-signal X accounts via digg-pp-cli. TLDRs + top X posts per cluster.                | AI trends, curated high-signal discourse               |
 | `search_techmeme`       | Editorial tech news from live archive (2005+) via techmeme-pp-cli. Headlines with source attribution.                            | Tech industry news, major announcements                |
@@ -63,7 +63,7 @@ Companion read tools that go deeper than a search: search finds candidates, then
 | `read_linkedin_profile` | A public LinkedIn profile: name, company, location, followers. One request, no cookies.                  | Company/person research                      |
 | `read_x_thread`         | An X self-thread via FxTwitter (no login).                                                                | Reading a thread's posts                     |
 | `read_x_replies`        | The replies to an X post via FxTwitter (no login).                                                        | Reading the replies to a post                |
-| `read_x_timeline`       | An account's recent posts via FxTwitter (no login).                                                       | Reading an account's recent activity         |
+| `read_x_timeline`       | An account's recent posts via FxTwitter (no login). Retries transient timeouts and network errors 3 times. | Reading an account's recent activity         |
 | `read_x_post`           | A single X post via FxTwitter `GET /2/status/{id}` (no login).                                            | Reading one specific post                    |
 | `read_x_media`          | An account's posts with media via FxTwitter (no login).                                                   | Reading an account's media posts             |
 | `read_x_trends`         | X trending topics via FxTwitter (no login).                                                               | Current trends and topics                    |
@@ -97,7 +97,7 @@ Free, no-login access to Reddit, TikTok, and YouTube via the [Monid](https://mon
 | Tool               | Description                                                                                                                                                                                                                                                         | Best For                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `search_arxiv`     | Specialized search for academic papers with Lucene field prefixes (`au:`, `ti:`, `cat:`, `abs:`).                                                                                                                                                                   | Research papers, citations, literature reviews               |
-| `search_wikipedia` | Factual summaries and background research via the MediaWiki API.                                                                                                                                                                                                    | Factual summaries, background research, citations            |
+| `search_wikipedia` | Factual summaries and background research via the MediaWiki API. Default output is capped at 12,000 chars (`WIKIPEDIA_MAX_CHARS` overrides it).                                                                                                                     | Factual summaries, background research, citations            |
 
 ---
 
@@ -410,6 +410,8 @@ search_polymarket(query="AI breakthrough", depth="deep")  # expanded query searc
 | **Auth errors on a tool**              | Env var not set in the server's shell | Export the variable in the same shell where the MCP server process runs          |
 | **GitHub returns empty results**       | Not authenticated                     | Run `gh auth login` or set `GITHUB_TOKEN`                                        |
 | **`search_x` returns 401**             | Expired X session cookies             | Re-extract `auth_token` and `ct0` from x.com                                     |
+| **`search_x` returns an `XERR` item**  | X backend failed (cookies, rate limit, or network) | Read the item text; refresh cookies or set `XQUIK_API_KEY` and retry             |
+| **`read_x_timeline` returns `network_error` / `timeout`** | FxTwitter timeline endpoint is slow or down | Wait and retry, or use `read_x_post` for one post; the tool already retries 3 times |
 | **`fetch_page` blocked by Cloudflare** | Bot detection                         | Exa fallback is automatic; ensure `EXA_API_KEY` is set for server-side rendering |
 | **`search_arxiv` returns 503**         | Upstream arXiv maintenance            | Wait a few minutes and retry                                                     |
 | **Tool says "Query cannot be empty"**  | Missing or blank query                | Provide a non-empty search query                                                 |

@@ -24,6 +24,7 @@ class SearchResult(BaseModel):
     href: str | None = None
     url: str | None = None
     body: str | None = None
+    date: str | None = None
     # Optional engagement metadata (e.g. volume/liquidity for polymarket,
     # postCount/uniqueAuthors/rank for digg). Additive — defaults to None so
     # existing tools that don't set it are unaffected.

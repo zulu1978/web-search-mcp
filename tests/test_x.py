@@ -75,6 +75,41 @@ def test_search_x_uses_xquik_when_api_key_is_set(monkeypatch: Any) -> None:
     assert result[0]["text"] == "from Xquik"
 
 
+def test_search_x_surfaces_xquik_error_instead_of_empty(monkeypatch: Any) -> None:
+    monkeypatch.setenv("XQUIK_API_KEY", "test-api-key")
+    monkeypatch.setattr(
+        x,
+        "_run_xquik_search",
+        lambda query, count, timeout: {
+            "error": "Xquik X search returned HTTP 503",
+            "items": [],
+        },
+    )
+
+    result = x.search_x("mcp", depth="quick")
+
+    assert len(result) == 1
+    assert result[0]["id"] == "XERR"
+    assert "HTTP 503" in result[0]["text"]
+
+
+def test_search_x_surfaces_bird_error_instead_of_empty(monkeypatch: Any) -> None:
+    monkeypatch.delenv("XQUIK_API_KEY", raising=False)
+    monkeypatch.setattr(x, "is_available", lambda: True)
+    monkeypatch.setattr(x, "is_authenticated", lambda: True)
+    monkeypatch.setattr(
+        x,
+        "_run_bird_search",
+        lambda query, count, timeout: {"error": "Search timed out after 30s", "items": []},
+    )
+
+    result = x.search_x("mcp", depth="quick")
+
+    assert len(result) == 1
+    assert result[0]["id"] == "XERR"
+    assert "timed out" in result[0]["text"]
+
+
 def test_run_xquik_search_without_key_returns_empty(monkeypatch: Any) -> None:
     monkeypatch.delenv("XQUIK_API_KEY", raising=False)
 

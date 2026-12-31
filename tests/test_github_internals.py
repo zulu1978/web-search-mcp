@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
+import pytest
+
+from web_search_mcp.social import github
 from web_search_mcp.social.github import (
     _render_header,
     _render_reactions_bar,
@@ -12,6 +16,33 @@ from web_search_mcp.social.github import (
     parse_github_url,
     render_issue_markdown,
 )
+
+
+def _capture_search_query(monkeypatch: pytest.MonkeyPatch, topic: str) -> str:
+    """Run search_github with a stubbed API and return the sent ``q`` value."""
+    seen: dict[str, str] = {}
+
+    def fake_fetch(url: str, token: str | None = None, timeout: int = 15) -> dict[str, Any]:
+        seen["q"] = parse_qs(urlparse(url).query)["q"][0]
+        return {"items": []}
+
+    monkeypatch.setattr(github, "_fetch_json", fake_fetch)
+    monkeypatch.setattr(github, "_resolve_token", lambda token: "test-token")
+    github.search_github(topic, depth="quick")
+    return seen["q"]
+
+
+class TestSearchGithubQuery:
+    """The GitHub query keeps in:title for one word and relaxes it for more."""
+
+    def test_single_word_uses_in_title(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert _capture_search_query(monkeypatch, "nornir") == "nornir in:title"
+
+    def test_multi_word_drops_in_title(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert (
+            _capture_search_query(monkeypatch, "network automation nornir")
+            == "network automation nornir"
+        )
 
 
 class TestParseGithubUrl:

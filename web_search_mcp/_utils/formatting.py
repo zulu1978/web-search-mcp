@@ -99,9 +99,14 @@ def format_search_response_markdown(
         body = (item.get("body") or "").strip()
         if body:
             lines.append(f"   {body[:body_limit]}{'...' if len(body) > body_limit else ''}")
+        if item.get("date"):
+            lines.append(f"   {item['date']}")
         return lines
 
-    items = [{"title": r.title, "url": r.href or r.url, "body": r.body} for r in response.results]
+    items = [
+        {"title": r.title, "url": r.href or r.url, "body": r.body, "date": r.date}
+        for r in response.results
+    ]
     return format_results_markdown(items, response.query, platform, item_label, _item_lines)
 
 

@@ -147,4 +147,4 @@ def wikipedia_search_tool(query: str, max_results: int = 5) -> str | ErrorRespon
 
     md = "\n".join(lines).strip() + "\n"
 
-    return truncate_content(md, "WIKIPEDIA_MAX_CHARS")
+    return truncate_content(md, "WIKIPEDIA_MAX_CHARS", default=12000)

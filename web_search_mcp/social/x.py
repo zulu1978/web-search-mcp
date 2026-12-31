@@ -445,6 +445,19 @@ def search_x(
     # Filter and cap (pure)
     parsed = filter_and_cap_results(parsed, depth)
 
+    # Surface backend errors instead of hiding them as an empty result.
+    error = response.get("error")
+    if error and not parsed:
+        logger.warning("X search backend error: %s", error)
+        return [
+            {
+                "id": "XERR",
+                "text": f"X search failed: {error}",
+                "url": "",
+                "author_handle": "",
+            },
+        ]
+
     logger.info("X search returned %d items", len(parsed))
     return parsed
 

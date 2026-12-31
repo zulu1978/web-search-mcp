@@ -15,6 +15,7 @@ Derived from research-sources (MIT License) — https://github.com/SamuelZ12/res
 from __future__ import annotations
 
 import re
+import time
 from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -28,6 +29,17 @@ from . import base
 _limiter = RateLimiter(requests_per_minute=30)
 
 ROOT = "https://itunes.apple.com"
+# The storefront web app reads reviews from this endpoint. Apple's public RSS
+# customerreviews feed now answers 200 with no entries, so it is the fallback.
+APPS_API = "https://apps.apple.com/api/apps/v1"
+WEB_REVIEWS_PAGE = 20
+WEB_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Accept": "application/json",
+    "Origin": "https://apps.apple.com",
+    "Referer": "https://apps.apple.com/",
+}
 # A listing path is /{cc}/app/{slug}/id{ident}; a badge link may omit the slug.
 APP_PATH = re.compile(r"/([a-z]{2})/app/(?:[^/]+/)?id([0-9]+)/?")
 LINK_PATH = re.compile(r"(?:/([a-z]{2}))?/app/(?:[^/]+/)?id([0-9]+)/?")
@@ -182,10 +194,9 @@ def _review_item(app: dict, entry: dict) -> dict:
 def _review_body(item: dict) -> str:
     """Body surfacing the review id, star rating and helpful votes, then the text."""
     engagement = item["engagement"]
-    head = (
-        f"Review {item['id']} · rated {engagement['rating']}/5 · "
-        f"{engagement['helpful_votes']:,} found this helpful"
-    )
+    head = f"Review {item['id']} · rated {engagement['rating']}/5"
+    if engagement.get("total_votes"):
+        head += f" · {engagement['helpful_votes']:,} found this helpful"
     if item["raw"]["version"]:
         head += f" · version {item['raw']['version']}"
     return f"{head}\n\n{item['text']}"
@@ -239,6 +250,70 @@ def reviews(app: dict, sort: str, limit: int):
                 return items
         if added == 0:
             break  # a page with no new reviews: end of feed
+    return items
+
+
+def _web_review_item(app: dict, row: dict) -> dict:
+    """Map one apps.apple.com review row to the canonical review item."""
+    attrs = row["attributes"]
+    if not isinstance(attrs, dict):
+        raise ValueError
+    ident = app["id"]
+    country = app["raw"]["country"]
+    stars = _number(attrs["rating"])
+    if not 1 <= stars <= 5:
+        raise ValueError
+    return {
+        "id": str(_number(row["id"])),
+        "title": _string(attrs["title"]),
+        "author": _string(attrs["userName"]),
+        "published_at": _utc(attrs["date"]),
+        "text": _string(attrs["review"]),
+        "url": f"https://apps.apple.com/{country}/app/id{ident}?see-all=reviews",
+        "source": "appstore",
+        "engagement": {"rating": stars, "helpful_votes": 0, "total_votes": 0},
+        "raw": {"kind": "review", "app_id": ident, "country": country, "version": None},
+    }
+
+
+def web_reviews(app: dict, sort: str, limit: int) -> list[dict]:
+    """Read reviews from the storefront web API when the RSS feed is empty."""
+    country, ident = app["raw"]["country"], app["id"]
+    items: list[dict] = []
+    seen: set[str] = set()
+    offset = 0
+    for _page in range(MAX_REQUESTS):
+        if len(items) >= limit:
+            break
+        url = (
+            f"{APPS_API}/catalog/{country}/apps/{ident}/reviews"
+            f"?platform=web&limit={WEB_REVIEWS_PAGE}&sort={sort}&offset={offset}"
+        )
+        for attempt in range(2):
+            try:
+                payload = base.fetch_json(url, limiter=_limiter, headers=WEB_HEADERS)
+                break
+            except base.SourceError as exc:
+                # Apple throttles this endpoint with HTTP 429; one short retry helps.
+                if exc.code != "rate_limited" or attempt == 1:
+                    raise
+                time.sleep(1.0)
+        rows = payload.get("data")
+        if not isinstance(rows, list):
+            raise ValueError
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError
+            item = _web_review_item(app, row)
+            if item["id"] in seen:
+                continue
+            seen.add(item["id"])
+            items.append(item)
+            if len(items) >= limit:
+                return items
+        if not rows or not payload.get("next"):
+            break
+        offset += len(rows)
     return items
 
 
@@ -352,6 +427,10 @@ def read_appstore(
         listing_body = f"{listing_head}\n\n{app['text']}" if app["text"] else listing_head
         items = [{**app, "text": listing_body}]
         found = reviews(app, sort, limit)
+        if not found:
+            # Apple's RSS customerreviews feed answers 200 with no entries; the
+            # storefront web API still serves the app's reviews.
+            found = web_reviews(app, sort, limit)
         if sort == "recent":
             found.sort(key=_recent_key, reverse=True)
         else:

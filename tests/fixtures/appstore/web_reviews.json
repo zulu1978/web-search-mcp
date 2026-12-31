@@ -1,0 +1,41 @@
+{
+  "next": "/v1/catalog/us/apps/874139669/reviews?offset=3",
+  "data": [
+    {
+      "id": "14975293764",
+      "type": "user-reviews",
+      "attributes": {
+        "date": "2026-12-29T22:14:52Z",
+        "isEdited": false,
+        "rating": 5,
+        "review": "Mario",
+        "title": "😊❤️",
+        "userName": "Mario perrozi"
+      }
+    },
+    {
+      "id": "14975209307",
+      "type": "user-reviews",
+      "attributes": {
+        "date": "2026-12-29T21:46:43Z",
+        "isEdited": false,
+        "rating": 1,
+        "review": "Current build (8.41.1) on iPhone 16 pro max on 27.2.1 causes BAD connection issues when switching from WiFi to cellular, cellular to WiFi, and cell-tower-switching - bad enough to require full phone restart - even shutting VPN off isn’t enough to return phone to a status of being able to send or receive non-vpn traffic\nPlease fix and thank you\n\nTo any new users, NordVPN is usually really good, and easy to use, just not the current build on a phone",
+        "title": "Current 8.41.1 connection issues",
+        "userName": "Active military"
+      }
+    },
+    {
+      "id": "14974446258",
+      "type": "user-reviews",
+      "attributes": {
+        "date": "2026-12-29T17:53:31Z",
+        "isEdited": false,
+        "rating": 4,
+        "review": "I justo would love if you let us create our own stickers, it would be much better, and I would like to see the last seen and stuff",
+        "title": "love it",
+        "userName": "kdkdins"
+      }
+    }
+  ]
+}

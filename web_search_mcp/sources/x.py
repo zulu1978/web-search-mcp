@@ -29,6 +29,8 @@ from . import base
 
 FX_API = "https://api.fxtwitter.com/2"
 TIMELINE_PAGE_MAX = 100  # FxTwitter's `count` limit for /profile/{handle}/statuses
+# FxTwitter answers slowly under load (docs report 7-16s); 15s cut valid reads.
+FX_TIMEOUT = 20.0
 SCREEN_NAME = r"[A-Za-z0-9_]{1,15}"
 NOT_ACCOUNTS = frozenset(
     {
@@ -93,7 +95,7 @@ def _fx_json(url: str) -> Any:
     last: base.SourceError | None = None
     for attempt in range(FX_TRIES):
         try:
-            data = base.fetch_json(url, limiter=_limiter)
+            data = base.fetch_json(url, limiter=_limiter, timeout=FX_TIMEOUT)
         except base.SourceError as exc:
             if exc.code not in _RETRY_CODES:
                 # rate_limited / blocked / usage / auth: not a health signal.
@@ -354,7 +356,12 @@ def read_x_media(handle: str, max_items: int = 30) -> SearchResponse | ErrorResp
 
 
 def read_x_trends(count: int = 20) -> SearchResponse | ErrorResponse:
-    """Read trending topics via FxTwitter ``GET /2/trends?count=N`` (count clamped 1..50)."""
+    """Read trending topics via FxTwitter ``GET /2/trends?count=N`` (count clamped 1..50).
+
+    FxTwitter sometimes answers 200 with an empty ``trends`` array while its
+    trending feed is warming up; retry that empty answer up to ``FX_TRIES``
+    times, then report the empty list honestly.
+    """
     try:
         n = int(count)
     except (TypeError, ValueError):
@@ -362,13 +369,18 @@ def read_x_trends(count: int = 20) -> SearchResponse | ErrorResponse:
     n = min(50, max(1, n))
     url = f"{FX_API}/trends?count={n}"
     try:
-        data = _fx_json(url)
-        _check_code(data, "trends")
-        trends = data.get("trends")
-        if not isinstance(trends, list):
-            raise base.SourceError(
-                "upstream_error", "FxTwitter returned an unrecognized trends payload"
-            )
+        trends: list[Any] = []
+        for attempt in range(FX_TRIES):
+            data = _fx_json(url)
+            _check_code(data, "trends")
+            trends = data.get("trends")
+            if not isinstance(trends, list):
+                raise base.SourceError(
+                    "upstream_error", "FxTwitter returned an unrecognized trends payload"
+                )
+            if trends or attempt == FX_TRIES - 1:
+                break
+            time.sleep(0.25 * (attempt + 1))
     except base.SourceError as exc:
         return base.to_error_response(exc)
     items = []

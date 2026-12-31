@@ -45,6 +45,53 @@ def test_parse_item_accepts_xquik_tweet_shape() -> None:
     }
 
 
+def test_query_terms_drops_search_operators() -> None:
+    assert x.query_terms("network automation since:2026-01-01") == ["network", "automation"]
+    assert x.query_terms('"AI agents" -crypto lang:en') == ["ai", "agents"]
+    assert x.query_terms("AI news in the cloud") == ["ai", "news", "the", "cloud"]
+
+
+def test_filter_relevant_results_drops_unrelated_posts() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "Network automation with Nornir", "url": "u1", "author_handle": "a"},
+        {"id": "X2", "text": "Crypto trading automation bot", "url": "u2", "author_handle": "b"},
+    ]
+    kept = x.filter_relevant_results(items, "network automation")
+    assert [i["id"] for i in kept] == ["X1"]
+
+
+def test_filter_relevant_results_keeps_all_when_nothing_matches() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "unrelated post", "url": "u1", "author_handle": "a"},
+    ]
+    assert x.filter_relevant_results(items, "network automation") == items
+
+
+def test_filter_relevant_results_handles_two_word_query_with_short_term() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "New AI agents release", "url": "u1", "author_handle": "a"},
+        {"id": "X2", "text": "Crypto trading bot", "url": "u2", "author_handle": "b"},
+    ]
+    kept = x.filter_relevant_results(items, "AI agents")
+    assert [i["id"] for i in kept] == ["X1"]
+
+
+def test_filter_relevant_results_does_not_stem_short_words() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "let people release things", "url": "u1", "author_handle": "a"},
+        {"id": "X2", "text": "press release news", "url": "u2", "author_handle": "b"},
+    ]
+    kept = x.filter_relevant_results(items, "press release")
+    assert [i["id"] for i in kept] == ["X2"]
+
+
+def test_filter_relevant_results_single_term_keeps_all() -> None:
+    items: list[x.TweetItem] = [
+        {"id": "X1", "text": "hello", "url": "u1", "author_handle": "a"},
+    ]
+    assert x.filter_relevant_results(items, "nornir") == items
+
+
 def test_search_x_uses_xquik_when_api_key_is_set(monkeypatch: Any) -> None:
     calls: list[tuple[str, int, int]] = []
 

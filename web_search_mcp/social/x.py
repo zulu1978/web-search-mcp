@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime
@@ -246,6 +247,71 @@ def filter_and_cap_results(parsed: list[TweetItem], depth: Depth) -> list[TweetI
     return parsed[:cap]
 
 
+_TERM_STOPWORDS = frozenset(
+    {
+        "an",
+        "as",
+        "at",
+        "be",
+        "by",
+        "do",
+        "if",
+        "in",
+        "is",
+        "it",
+        "me",
+        "my",
+        "no",
+        "of",
+        "on",
+        "or",
+        "so",
+        "to",
+        "up",
+        "us",
+        "we",
+    }
+)
+
+
+def query_terms(query: str) -> list[str]:
+    """Extract the plain search terms from a query (drops X search operators).
+
+    Keeps short terms like ``AI`` so a two-word query still filters.
+
+    Pure function - no I/O, no side effects.
+    """
+    # Drop operator tokens like since:2026-01-01, filter:retweets, -word, lang:en.
+    cleaned = re.sub(r"(?:^|\s)-?\w+:\S+", " ", query)
+    cleaned = re.sub(r"(?:^|\s)-\S+", " ", cleaned)
+    terms = [
+        t for t in re.findall(r"[A-Za-z0-9_]{2,}", cleaned.lower()) if t not in _TERM_STOPWORDS
+    ]
+    # De-duplicate while keeping order.
+    return list(dict.fromkeys(terms))
+
+
+def filter_relevant_results(parsed: list[TweetItem], query: str) -> list[TweetItem]:
+    """Keep posts that mention every plain query term (case-insensitive).
+
+    Xquik/Bird keyword search treats a multi-word query loosely and can return
+    unrelated posts. When no post mentions all terms, return the original list
+    so a valid query never turns into a hidden empty result.
+
+    Pure function - no I/O, no side effects.
+    """
+    terms = query_terms(query)
+    if len(terms) < 2:
+        return parsed
+
+    def matches(item: TweetItem) -> bool:
+        haystack = f"{item.get('text', '')} {item.get('author_handle', '')}".lower()
+        return all(term in haystack for term in terms)
+
+    kept = [item for item in parsed if matches(item)]
+    return kept if kept else parsed
+
+
 # ─────────────────────────────────────────────────────────────
 # Effect functions (I/O operations)
 # ─────────────────────────────────────────────────────────────
@@ -456,6 +522,7 @@ def search_x(
             parsed.append(item)
 
     # Filter and cap (pure)
+    parsed = filter_relevant_results(parsed, query)
     parsed = filter_and_cap_results(parsed, depth)
 
     # Surface backend errors instead of hiding them as an empty result.

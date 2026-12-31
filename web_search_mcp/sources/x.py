@@ -68,8 +68,9 @@ FX_TRIES = 3  # FxTwitter intermittently 404s valid posts (mirrors rsrc FX_TRIES
 # FxTwitter trips the breaker after 3 failing reads and fails fast for 60s.
 _fxtwitter_breaker = get_breaker("fxtwitter", failure_threshold=3, cooldown_seconds=60.0)
 
-_RETRY_CODES = frozenset({"not_found", "upstream_error"})  # transient: worth a retry
-_HEALTH_CODES = frozenset({"network_error", "timeout"})  # sick upstream: count them
+_RETRY_CODES = frozenset(
+    {"not_found", "upstream_error", "network_error", "timeout"}
+)  # transient: worth a retry
 
 
 def _fx_json(url: str) -> Any:
@@ -77,7 +78,8 @@ def _fx_json(url: str) -> Any:
 
     FxTwitter intermittently answers HTTP 404 for a valid post (documented in
     research-sources: ``FX_TRIES = 3``). Retry ``not_found``/``upstream_error``
-    (transient) but fail fast on rate_limited/blocked/usage. Mirrors rsrc's rule:
+    and network errors/timeouts (transient) but fail fast on
+    rate_limited/blocked/usage. Mirrors rsrc's rule:
     \"404 is retried like a 5xx ... a lasting 404 is an outage, not an empty result.\"
 
     When the breaker is open the call does not reach FxTwitter at all: it raises
@@ -94,13 +96,11 @@ def _fx_json(url: str) -> Any:
             data = base.fetch_json(url, limiter=_limiter)
         except base.SourceError as exc:
             if exc.code not in _RETRY_CODES:
-                # rate_limited / blocked / usage: not an upstream-health signal.
-                if exc.code in _HEALTH_CODES:
-                    _fxtwitter_breaker.record_failure()
+                # rate_limited / blocked / usage / auth: not a health signal.
                 raise  # fail fast
             last = exc
             if attempt < FX_TRIES - 1:
-                time.sleep(0.25)
+                time.sleep(0.25 * (attempt + 1))
             continue
         _fxtwitter_breaker.record_success()
         return data

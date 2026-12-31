@@ -135,6 +135,7 @@ def test_item_to_result_maps_fields():
     assert result.title == "alice"
     assert result.url == "https://x.com/a/status/1"
     assert result.body == "hello"
+    assert result.date == "2026-01-01T00:00:00Z"
 
 
 def test_items_response_counts_and_filters():

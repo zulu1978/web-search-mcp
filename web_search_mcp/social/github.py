@@ -126,7 +126,9 @@ def search_github(
         )
 
     logger.info("GitHub searching for '%s' (count=%d)", topic, count)
-    q = f"{topic} in:title"
+    # `in:title` makes every word required in the title, so a multi-word query
+    # often returns nothing. Keep it only for single-term queries.
+    q = f"{topic} in:title" if len(topic.split()) <= 1 else topic
     params: dict[str, str] = {
         "q": q,
         "sort": "reactions",

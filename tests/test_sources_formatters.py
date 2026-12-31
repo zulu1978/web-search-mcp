@@ -95,6 +95,26 @@ def test_shared_helper_truncates_long_body() -> None:
     assert "x" * 200 in md
 
 
+def test_shared_helper_renders_date() -> None:
+    """A result date is shown under the body."""
+    resp = SearchResponse(
+        query="q",
+        search_type="text",
+        total_results=1,
+        results=[
+            SearchResult(
+                title="T",
+                href="https://e.com/1",
+                url="https://e.com/1",
+                body="body",
+                date="2026-11-04T00:06:00Z",
+            )
+        ],
+    )
+    md = format_search_response_markdown(resp, "Platform", "items")
+    assert "2026-11-04T00:06:00Z" in md
+
+
 def test_shared_helper_handles_missing_title_and_url() -> None:
     """A result with no title or url still renders (falls back to 'Untitled')."""
     resp = SearchResponse(

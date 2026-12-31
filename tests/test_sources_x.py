@@ -303,6 +303,39 @@ def test_read_x_timeline_retries_transient_404(monkeypatch: pytest.MonkeyPatch) 
     assert calls["n"] == 2  # 404 retried once, then success
 
 
+def test_read_x_timeline_retries_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A transient FxTwitter timeout is retried and can still succeed."""
+    _allow_public_urls(monkeypatch)
+    monkeypatch.setattr(xmod.time, "sleep", lambda _s: None)
+    payload = _load("x_fx_timeline.json")
+    calls = {"n": 0}
+
+    class _Flaky:
+        def __call__(self, url: str, *, limiter=None, timeout: float = 15.0) -> object:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise base.SourceError("timeout", "source timed out")
+            return payload
+
+    monkeypatch.setattr(base, "fetch_json", _Flaky())
+    resp = xmod.read_x_timeline("mitchellh")
+    assert isinstance(resp, SearchResponse)
+    assert resp.total_results == 4
+    assert calls["n"] == 2  # timeout retried once, then success
+
+
+def test_read_x_timeline_permanent_timeout_reports_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow_public_urls(monkeypatch)
+    monkeypatch.setattr(xmod.time, "sleep", lambda _s: None)
+    stub = _stub_error(monkeypatch, "timeout", "source timed out")
+    resp = xmod.read_x_timeline("mitchellh")
+    assert isinstance(resp, ErrorResponse)
+    assert resp.error == "timeout"
+    assert len(stub.urls) == xmod.FX_TRIES
+
+
 def test_read_x_timeline_permanent_404_reports_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     """A lasting 404 (all FX_TRIES exhausted) is still reported honestly as not_found."""
     _allow_public_urls(monkeypatch)

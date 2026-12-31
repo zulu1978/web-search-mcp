@@ -247,15 +247,46 @@ def filter_and_cap_results(parsed: list[TweetItem], depth: Depth) -> list[TweetI
     return parsed[:cap]
 
 
+_TERM_STOPWORDS = frozenset(
+    {
+        "an",
+        "as",
+        "at",
+        "be",
+        "by",
+        "do",
+        "if",
+        "in",
+        "is",
+        "it",
+        "me",
+        "my",
+        "no",
+        "of",
+        "on",
+        "or",
+        "so",
+        "to",
+        "up",
+        "us",
+        "we",
+    }
+)
+
+
 def query_terms(query: str) -> list[str]:
     """Extract the plain search terms from a query (drops X search operators).
+
+    Keeps short terms like ``AI`` so a two-word query still filters.
 
     Pure function - no I/O, no side effects.
     """
     # Drop operator tokens like since:2026-01-01, filter:retweets, -word, lang:en.
     cleaned = re.sub(r"(?:^|\s)-?\w+:\S+", " ", query)
     cleaned = re.sub(r"(?:^|\s)-\S+", " ", cleaned)
-    terms = [t for t in re.findall(r"[A-Za-z0-9_]{3,}", cleaned.lower())]
+    terms = [
+        t for t in re.findall(r"[A-Za-z0-9_]{2,}", cleaned.lower()) if t not in _TERM_STOPWORDS
+    ]
     # De-duplicate while keeping order.
     return list(dict.fromkeys(terms))
 
